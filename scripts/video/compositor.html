@@ -1,0 +1,288 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Patrick+Hand&display=block" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0c0d12; font-family: 'Patrick Hand', cursive; color: #2d2d2d; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #22242f 0%, #12131a 55%, #08090c 100%); overflow: hidden; }
+  /* ambient glow: a tiny blurred copy of the footage, scaled up behind the screen */
+  #amb { position: absolute; left: 720px; top: 405px; width: 480px; height: 270px; transform-origin: center; filter: blur(14px) saturate(1.5) brightness(.6); opacity: .55; }
+  .glow { position: absolute; width: 900px; height: 900px; border-radius: 50%; filter: blur(140px); opacity: .3; }
+  .g1 { background: #ff4d4d; } .g2 { background: #2d5da1; } .g3 { background: #fff2a8; width: 600px; height: 600px; opacity: .1; }
+  .dust { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff6d8; filter: blur(.6px); }
+  #stage { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 960px 540px; }
+  #cam { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform-style: preserve-3d; }
+  #device { position: absolute; left: 0; top: 0; width: 1600px; height: 934px; border-radius: 16px; overflow: hidden; background: #fdfbf7; }
+  .chrome { height: 34px; background: #ece6da; border-bottom: 1.5px solid #cfc6b4; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  .chrome i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .chrome i:nth-child(2) { background: #febc2e; } .chrome i:nth-child(3) { background: #28c840; }
+  .chrome span { margin-left: 22px; font: 14px ui-monospace, Menlo, monospace; color: #6b6358; background: #fffdf8; border-radius: 7px; padding: 3px 14px; width: 520px; }
+  #shot { display: block; width: 1600px; height: 900px; }
+  #spot { position: absolute; border-radius: 14px; pointer-events: none; border: 3px solid #ff4d4d; opacity: 0; }
+  #flash { position: absolute; inset: 0; background: radial-gradient(ellipse at center, #fffaf0 0%, rgba(255,250,240,.6) 45%, transparent 80%); pointer-events: none; opacity: 0; }
+  .flare { position: absolute; left: 0; top: 0; height: 3px; width: 1400px; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,214,200,.95) 50%, transparent);
+    box-shadow: 0 0 22px 6px rgba(255,170,150,.55), 0 0 60px 14px rgba(120,150,255,.25); }
+  .flare::after { content: ''; position: absolute; left: 50%; top: 50%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; background: radial-gradient(circle, rgba(255,240,230,.9), rgba(255,160,140,.25) 40%, transparent 70%); }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 66%, rgba(0,0,0,.4) 100%); }
+  #grain { position: absolute; inset: -60px; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #bars div { position: absolute; left: 0; right: 0; height: 0; background: #000; }
+  #bars .top { top: 0; } #bars .bot { bottom: 0; }
+  #fx { position: absolute; inset: 0; pointer-events: none; }
+  .p { position: absolute; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #2d2d2d; }
+
+  #intro, #end { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #fdfbf7; pointer-events: none; }
+  #end { background: radial-gradient(ellipse at center, rgba(8,9,12,.85) 0%, rgba(8,9,12,.6) 55%, transparent 82%); }
+  .kick { font-size: 32px; color: #c9c2b4; letter-spacing: .04em; }
+  .big { font-family: 'Kalam', cursive; font-weight: 700; font-size: 124px; line-height: 1.02; margin-top: 8px; }
+  #ebig { font-size: 104px; }
+  .kick { letter-spacing: .18em; }
+  .big .ch { display: inline-block; }
+  .big .hl { color: #ff4d4d; }
+  .sub2 { font-size: 36px; margin-top: 22px; color: #e8e2d4; }
+  .scrib { width: 820px; height: 40px; display: block; margin: 4px auto 0; }
+  .scrib path { fill: none; stroke: #ff4d4d; stroke-width: 7; stroke-linecap: round; }
+  .chips { display: flex; gap: 16px; justify-content: center; margin-top: 30px; }
+  .chips span { font-family: 'Kalam', cursive; font-weight: 700; font-size: 34px; color: #2d2d2d; background: #fff9c4; border: 3px solid #2d2d2d; border-radius: 12px 16px 11px 15px; padding: 4px 18px; box-shadow: 5px 5px 0 #000; display: inline-block; }
+  .brandmark { margin-top: 34px; font-family: 'Kalam', cursive; font-weight: 700; font-size: 40px; letter-spacing: .1em; filter: blur(10px); color: #fdfbf7; }
+
+  #chap { position: absolute; left: 70px; top: 54px; display: flex; align-items: center; gap: 22px; }
+  #chap .num { font-family: 'Kalam', cursive; font-weight: 700; font-size: 96px; line-height: .9; color: #ff4d4d; -webkit-text-stroke: 3px #2d2d2d; text-shadow: 6px 6px 0 #2d2d2d; display: inline-block; }
+  #chap .card { background: #fdfbf7; border: 3px solid #2d2d2d; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; box-shadow: 7px 7px 0 #000; padding: 12px 28px 14px; }
+  #chap .ttl { font-family: 'Kalam', cursive; font-weight: 700; font-size: 48px; line-height: 1.05; white-space: nowrap; }
+  #chap .tag { font-size: 23px; color: #6b6358; }
+  #speed { position: absolute; left: 76px; top: 196px; font-family: 'Kalam', cursive; font-weight: 700; font-size: 26px; color: #fdfbf7; background: rgba(12,13,18,.82); border: 2px solid rgba(255,255,255,.25); border-radius: 10px; padding: 2px 14px; }
+
+  #callout { position: absolute; right: 70px; top: 58px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
+  .stat { background: #fdfbf7; border: 3px solid #2d2d2d; border-radius: 12px 18px 11px 16px; box-shadow: 6px 6px 0 #000; padding: 8px 20px 10px; min-width: 300px; text-align: right; }
+  .stat .v { font-family: 'Kalam', cursive; font-weight: 700; font-size: 54px; line-height: 1; white-space: nowrap; display: inline-block; transform-origin: right center; }
+  .stat .v .from { color: #8a8174; font-size: 34px; text-decoration: line-through; text-decoration-color: #ff4d4d; text-decoration-thickness: 4px; margin-right: 10px; }
+  .stat .l { font-size: 24px; color: #57534e; }
+  .stat.good .v .to { color: #1f7a33; } .stat.bad .v .to { color: #d42a2a; }
+
+  #sub { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 1500px; text-align: center; font-size: 40px; line-height: 1.25; color: #fff; background: rgba(10,10,14,.78); border-radius: 14px; padding: 10px 28px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.4); white-space: nowrap; }
+  #rail { position: absolute; left: 70px; right: 70px; bottom: 30px; display: flex; gap: 12px; }
+  #rail i { flex: 1; height: 8px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; position: relative; }
+  #rail i b { position: absolute; inset: 0; background: #ff4d4d; transform-origin: left; }
+</style>
+</head>
+<body>
+<div id="bg"><img id="amb" /><div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div id="dust"></div></div>
+<div id="stage"><div id="cam"><div id="device"><div class="chrome"><i></i><i></i><i></i><span>localhost:5317/sandbox</span></div><img id="shot" /></div></div></div>
+<div id="spot"></div>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="flash"></div>
+<div class="flare" id="flare"></div>
+<div id="chap"><div class="num"></div><div class="card"><div class="tag"></div><div class="ttl"></div></div></div>
+<div id="speed"></div>
+<div id="callout"></div>
+<div id="fx"></div>
+<div id="rail"></div>
+<div id="sub"></div>
+<div id="intro"><div><div class="kick" id="ikick">HOW TO DESIGN A</div><div class="big" id="ibig"></div><svg class="scrib" viewBox="0 0 820 40"><path id="iscrib" d="M14 26 C 180 8, 330 34, 500 16 S 740 12, 806 24" /></svg><div class="sub2" id="isub">Built live in a real simulator · 7 steps · every number measured</div></div></div>
+<div id="end"><div><div class="kick" id="ekick">THAT'S HOW YOU DESIGN A</div><div class="big" id="ebig">production-grade<br><span class="hl">DeepSeek harness.</span></div><div class="chips" id="echips"></div><div class="brandmark" id="ebrand">AISD</div></div></div>
+<div class="flare" id="flare2"></div>
+<div id="bars"><div class="top"></div><div class="bot"></div></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const eOut = (u) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
+const eOutBack = (u) => { u = clamp(u, 0, 1); const c = 1.6; return 1 + (c + 1) * Math.pow(u - 1, 3) + c * Math.pow(u - 1, 2); };
+const eIO = (u) => { u = clamp(u, 0, 1); return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; };
+const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+let TL = null;
+let lastFile = '';
+const DUST = 46;
+
+function fmt(v, f) {
+  if (f === 'pct') return (v >= 10 || v === 0 ? Math.round(v) : v.toFixed(1)) + '%';
+  if (f === 'usd') return '$' + v.toFixed(2);
+  return String(Math.round(v));
+}
+// a streak of light sweeping left → right at height y during [a, a + d]
+function flare(el, t, a, d, y, sc) {
+  const u = seg(t, a, a + d);
+  el.style.opacity = u > 0 && u < 1 ? (Math.sin(Math.PI * u) * .95).toFixed(3) : 0;
+  el.style.transform = `translate(${-1600 + 3500 * eIO(u)}px, ${y}px) scaleY(${sc})`;
+}
+
+window.setup = (tl) => {
+  TL = tl;
+  // title, split into letters so each one can drop in
+  const letters = (txt, cls) => `<span class="${cls}">` + [...txt].map((c) => `<span class="ch">${c === ' ' ? '&nbsp;' : c}</span>`).join('') + '</span>';
+  $('#ibig').innerHTML = letters('Production ', '') + letters('DeepSeek', 'hl') + '<br>' + letters('Agent Harness', '');
+  $('#rail').innerHTML = tl.chapters.map(() => '<i><b></b></i>').join('');
+  $('#echips').innerHTML = tl.endChips.map((c) => `<span>${c}</span>`).join('');
+  $('#dust').innerHTML = Array.from({ length: DUST }, () => '<div class="dust"></div>').join('');
+  return document.fonts.ready.then(() => true);
+};
+
+window.render = async (i) => {
+  const f = TL.frames[i];
+  const t = f.t;
+  const { introEnd, endStart, total } = TL;
+  if (f.file !== lastFile) {
+    const img = $('#shot');
+    img.src = 'file://' + f.file;
+    await img.decode();
+    $('#amb').src = img.src;
+    lastFile = f.file;
+  }
+  const k = TL.chapters.findIndex((c2) => t >= c2.start && t < c2.end);
+  const ch = TL.chapters[k];
+
+  // ---- camera (+ screen shake when a bad number lands)
+  const c = f.cam;
+  const S = c.z * 1.06;
+  let sx = 0, sy = 0;
+  if (ch) ch.stats.forEach((s, j) => {
+    if (s.tone !== 'bad') return;
+    const u = t - (ch.start + .9 + j * .3 + 1.0);
+    if (u > 0 && u < .45) { const a = 14 * (1 - u / .45); sx += a * Math.sin(u * 95); sy += a * .6 * Math.cos(u * 77); }
+  });
+  $('#cam').style.transform = `translate(${960 + c.ox + sx}px, ${540 + c.oy + sy}px) scale(${S}) rotateX(${c.rx}deg) rotateY(${c.ry}deg) rotateZ(${c.rz}deg) translate(${-c.cx}px, ${-(c.cy + 34)}px)`;
+  const dev = $('#device');
+  dev.style.opacity = c.op;
+  dev.style.filter = c.blur > 0.05 ? `blur(${c.blur.toFixed(2)}px)` : 'none';
+  // chromatic fringing on chapter cuts
+  const ca = c.ca * 12;
+  dev.style.boxShadow = `${-ca}px 0 0 rgba(255,60,80,${(.6 * c.ca).toFixed(3)}), ${ca}px 0 0 rgba(60,140,255,${(.6 * c.ca).toFixed(3)}), 0 0 0 1px rgba(255,255,255,.08), 0 50px 120px -20px rgba(0,0,0,.85)`;
+  $('#flash').style.opacity = (c.flash * .5).toFixed(3);
+  // ambient glow follows the screen
+  $('#amb').style.transform = `translate(${c.ox * .4}px, ${c.oy * .4}px) scale(${(4.3 + .4 * (c.z - 1)).toFixed(3)})`;
+  $('#amb').style.opacity = (.55 * c.op).toFixed(3);
+  // spotlight on the element being clicked
+  const sp = $('#spot');
+  if (f.spot) {
+    const p = f.spot;
+    const pad = 10 + 16 * (1 - eOut(p.in));
+    sp.style.left = p.x - pad + 'px';
+    sp.style.top = p.y - pad + 'px';
+    sp.style.width = p.w + 2 * pad + 'px';
+    sp.style.height = p.h + 2 * pad + 'px';
+    sp.style.opacity = p.a.toFixed(3);
+    sp.style.boxShadow = `0 0 0 9999px rgba(8,9,12,${(.18 * p.a).toFixed(3)}), 0 0 26px 5px rgba(255,77,77,.55), inset 0 0 18px rgba(255,77,77,.25)`;
+  } else sp.style.opacity = 0;
+
+  // ---- background: drifting glows, dust with parallax, grain
+  $('.g1').style.transform = `translate(${200 + Math.sin(t * .35) * 120}px, ${-180 + Math.cos(t * .3) * 80}px)`;
+  $('.g2').style.transform = `translate(${1000 + Math.cos(t * .27) * 140}px, ${380 + Math.sin(t * .4) * 90}px)`;
+  $('.g3').style.transform = `translate(${700 + Math.sin(t * .5) * 200}px, ${200 + Math.cos(t * .45) * 120}px)`;
+  document.querySelectorAll('.dust').forEach((d, j) => {
+    const depth = .3 + hash(j) * .9;
+    const x = (((hash(j + 50) * 2100 + t * 22 * depth - (c.cx - 800) * .15 * depth) % 2100) + 2100) % 2100 - 90;
+    const y = (((hash(j + 99) * 1180 - t * 9 * depth - (c.cy - 450) * .15 * depth) % 1180) + 1180) % 1180 - 50;
+    d.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(depth * 1.6).toFixed(2)})`;
+    d.style.opacity = (.12 + .45 * depth * (.6 + .4 * Math.sin(t * 1.3 + j))).toFixed(3);
+  });
+  $('#grain').style.transform = `translate(${(i * 37) % 60 - 30}px, ${(i * 53) % 60 - 30}px)`;
+
+  // ---- letterbox
+  const bar = 72 * (1 - eIO(seg(t, introEnd - .6, introEnd + .3))) + 72 * eIO(seg(t, endStart - .2, endStart + .6));
+  document.querySelectorAll('#bars div').forEach((d) => (d.style.height = bar + 'px'));
+
+  // ---- intro: title holds while the first line is spoken, then lifts away as the screen flies in
+  const iOut = seg(t, introEnd - 1.35, introEnd - .95);
+  $('#intro').style.opacity = 1 - iOut;
+  $('#intro').style.transform = `translateY(${-110 * eIO(iOut)}px) scale(${1 - .1 * eIO(iOut)})`;
+  $('#ikick').style.opacity = eOut(seg(t, .15, .6));
+  $('#ikick').style.transform = `translateY(${20 * (1 - eOut(seg(t, .15, .6)))}px)`;
+  document.querySelectorAll('#ibig .ch').forEach((el, j) => {
+    const u = seg(t, .3 + j * .03, .8 + j * .03);
+    el.style.opacity = eOut(u);
+    el.style.transform = `translateY(${80 * (1 - eOutBack(u))}px) rotate(${(1 - eOut(u)) * (j % 2 ? 9 : -9)}deg)`;
+  });
+  $('#iscrib').style.strokeDasharray = 900;
+  $('#iscrib').style.strokeDashoffset = 900 * (1 - eOut(seg(t, .9, 1.45)));
+  $('#isub').style.opacity = eOut(seg(t, 1.1, 1.6));
+  // flares: title, each chapter card, end title
+  if (t < introEnd) flare($('#flare'), t, .85, 1.1, 470, 1.2);
+  else if (ch) flare($('#flare'), t, ch.start + .05, .8, 108, .8);
+  else $('#flare').style.opacity = 0;
+  flare($('#flare2'), t, endStart + .2, 1.1, 500, 1.3);
+
+  // ---- chapter overlays
+  const chap = $('#chap');
+  const callout = $('#callout');
+  let fxHtml = '';
+  if (ch) {
+    const u = t - ch.start;
+    const out = seg(t, ch.end - .3, ch.end);
+    const inn = eOutBack(seg(u, .05, .55));
+    chap.style.opacity = Math.min(eOut(seg(u, .05, .3)), 1 - out);
+    chap.style.transform = `translateX(${-80 * (1 - inn) - 50 * out}px)`;
+    const num = chap.querySelector('.num');
+    num.textContent = String(k + 1).padStart(2, '0');
+    num.style.transform = `scale(${1 + .35 * (1 - eOutBack(seg(u, .05, .5)))}) rotate(${-8 * (1 - eOut(seg(u, .05, .5)))}deg)`;
+    chap.querySelector('.ttl').textContent = ch.title;
+    chap.querySelector('.tag').textContent = `Step ${k + 1} of 7 · ${ch.tag}`;
+    const spd = f.speed;
+    const sb = $('#speed');
+    sb.style.opacity = spd > 2.4 && u > .4 ? Math.min(1, (spd - 2.4) * 2) * (1 - out) : 0;
+    sb.textContent = '▶▶ ' + (spd >= 10 ? Math.round(spd) : spd.toFixed(1)).toString() + '× real time';
+    callout.innerHTML = ch.stats.map((s, j) => {
+      const a = .9 + j * .3;
+      const p = seg(u, a, a + 1.0);
+      const v = s.from === undefined ? s.to * eOut(p) : s.from + (s.to - s.from) * eIO(p);
+      const from = s.from === undefined ? '' : `<span class="from">${fmt(s.from, s.fmt)}</span>`;
+      const show = eOutBack(seg(u, a - .3, a + .15));
+      const land = seg(u, a + 1.0, a + 1.4);
+      const pop = land > 0 && land < 1 ? 1 + .2 * Math.sin(Math.PI * land) : 1;
+      // confetti burst when a good number lands
+      if (s.tone === 'good' && land > 0 && land < 1) {
+        const cx = 1920 - 70 - 150, cy = 58 + 52 + j * 104;
+        for (let q = 0; q < 18; q++) {
+          const ang = hash(k * 31 + j * 7 + q) * Math.PI * 2;
+          const dist = (70 + 150 * hash(q + 9 + k)) * eOut(land);
+          const col = ['#ff4d4d', '#fff9c4', '#51cf66', '#5b8ee0'][q % 4];
+          fxHtml += `<div class="p" style="left:${(cx + Math.cos(ang) * dist * 1.4).toFixed(1)}px;top:${(cy + Math.sin(ang) * dist + 60 * land * land).toFixed(1)}px;background:${col};opacity:${(1 - land).toFixed(2)};transform:scale(${(1.5 - land).toFixed(2)})"></div>`;
+        }
+      }
+      return `<div class="stat ${s.tone}" style="opacity:${(Math.min(1, seg(u, a - .3, a)) * (1 - out)).toFixed(3)};transform:translateX(${(60 * (1 - show)).toFixed(1)}px) rotate(${((j % 2 ? .8 : -.8) * (1 - show) + (j % 2 ? .5 : -.5)).toFixed(2)}deg)"><div class="v" style="transform:scale(${pop.toFixed(3)})">${from}<span class="to">${fmt(v, s.fmt)}</span></div><div class="l">${s.label}</div></div>`;
+    }).join('');
+  } else {
+    chap.style.opacity = 0;
+    callout.innerHTML = '';
+    $('#speed').style.opacity = 0;
+  }
+  $('#fx').innerHTML = fxHtml;
+  document.querySelectorAll('#rail b').forEach((b, j) => {
+    const c2 = TL.chapters[j];
+    b.style.transform = `scaleX(${seg(t, c2.start, c2.end).toFixed(4)})`;
+  });
+  $('#rail').style.opacity = seg(t, introEnd - .3, introEnd) * (1 - seg(t, endStart - .3, endStart));
+  // subtitles: each word brightens as it is spoken
+  const line = TL.vo.find((v) => t >= v.at - .1 && t < v.at + v.dur + .35);
+  const sub = $('#sub');
+  if (line && t > introEnd - .3 && t < endStart) {
+    sub.style.opacity = Math.min(eOut(seg(t, line.at - .1, line.at + .15)), 1 - seg(t, line.at + line.dur + .1, line.at + line.dur + .35));
+    const words = line.text.split(' ');
+    sub.innerHTML = words.map((w, j) => {
+      const at = line.at + (j / words.length) * line.dur;
+      return `<span style="opacity:${(.4 + .6 * eOut(seg(t, at - .05, at + .2))).toFixed(2)}">${w}</span>`;
+    }).join(' ');
+  } else sub.style.opacity = 0;
+
+  // ---- end card
+  const eu = t - endStart;
+  $('#end').style.opacity = eOut(seg(eu, -.1, .35));
+  $('#ekick').style.opacity = eOut(seg(eu, .1, .5));
+  $('#ebig').style.opacity = eOut(seg(eu, .15, .55));
+  $('#ebig').style.transform = `scale(${1.3 - .3 * eOutBack(seg(eu, .15, .7)) + .02 * Math.max(0, eu - .7)})`;
+  document.querySelectorAll('#echips span').forEach((el, j) => {
+    const u = seg(eu, .6 + j * .14, 1.0 + j * .14);
+    el.style.opacity = eOut(u);
+    el.style.transform = `translateY(${36 * (1 - eOutBack(u))}px) rotate(${j % 2 ? 1.5 : -1.5}deg)`;
+  });
+  $('#ebrand').style.opacity = .75 * eOut(seg(eu, 1.3, 1.8));
+  document.body.style.filter = `brightness(${(1 - seg(t, total - .6, total)) * eOut(seg(t, 0, .45))})`;
+  return true;
+};
+</script>
+</body>
+</html>

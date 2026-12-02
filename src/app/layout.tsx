@@ -1,0 +1,31 @@
+import type { Metadata, Viewport } from 'next';
+import { Kalam, Patrick_Hand } from 'next/font/google';
+import type { ReactNode } from 'react';
+import '@xyflow/react/dist/style.css';
+import './globals.css';
+
+const heading = Kalam({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-heading', display: 'swap' });
+const body = Patrick_Hand({ subsets: ['latin'], weight: '400', variable: '--font-body', display: 'swap' });
+
+export const metadata: Metadata = {
+  title: 'AISD — learn AI system design from scratch to production',
+  description: 'Wire retrieval, context, RAG, harnesses and multi-model systems from real parts, run them against live traffic, and save what you build — with numbers grounded in docs, formulas and published benchmarks.',
+};
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fdfbf7' };
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" className={`${heading.variable} ${body.variable}`}>
+      <body>
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
+          <filter id="sketchy">
+            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </svg>
+        {children}
+      </body>
+    </html>
+  );
+}

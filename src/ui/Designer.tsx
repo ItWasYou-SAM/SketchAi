@@ -1,0 +1,262 @@
+'use client';
+import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LiveSim } from '../engine/live';
+import { CATEGORIES, REGISTRY } from '../engine/registry';
+import { useHydrateProgress, useProgress } from '../progress';
+import { toDesign, useStore, type Mode } from '../store';
+import { StagePanel } from './StagePanel';
+import { FlowEdge } from './FlowEdge';
+import { Hud, RightActions } from './Hud';
+import { Inspector } from './Inspector';
+import { Library } from './Library';
+import { LiveNode, NoteNode } from './LiveNode';
+import { Results } from './Results';
+import { Brand } from './TopBar';
+import { Tour } from './Tour';
+
+const nodeTypes = { component: LiveNode, note: NoteNode };
+const edgeTypes = { flow: FlowEdge };
+const TICK_MS = 100;
+
+/** Drives the LiveSim from the store: design edits apply instantly, time advances while playing. */
+function useLiveLoop() {
+  const sim = useRef<LiveSim | null>(null);
+  const resetToken = useStore((s) => s.resetToken);
+  const stepToken = useStore((s) => s.stepToken);
+  const seed = useStore((s) => s.seed);
+
+  useEffect(() => {
+    const { nodes, edges } = useStore.getState();
+    sim.current = new LiveSim(toDesign(nodes, edges), seed);
+    useStore.getState().setSnapshot(sim.current.snapshot());
+    let lastNodes = nodes;
+    let lastEdges = edges;
+    const unsub = useStore.subscribe((s) => {
+      if (s.nodes !== lastNodes || s.edges !== lastEdges) {
+        // ignore pure position/selection changes
+        const structural = s.edges !== lastEdges || s.nodes.length !== lastNodes.length || s.nodes.some((n, i) => n.data !== lastNodes[i]?.data || n.id !== lastNodes[i]?.id);
+        lastNodes = s.nodes;
+        lastEdges = s.edges;
+        if (structural) sim.current?.setDesign(toDesign(s.nodes, s.edges));
+      }
+    });
+    let ticks = 0;
+    const id = window.setInterval(() => {
+      const st = useStore.getState();
+      if (!st.playing || !sim.current) return;
+      sim.current.tick((TICK_MS / 1000) * st.speed);
+      const snap = sim.current.snapshot();
+      if (++ticks % 4 === 0) sim.current.sample(snap);
+      else snap.nodes = Object.fromEntries(Object.entries(snap.nodes).map(([k, v]) => [k, { ...v, spark: st.snapshot?.nodes[k]?.spark ?? v.spark }]));
+      st.setSnapshot(snap);
+    }, TICK_MS);
+    return () => {
+      unsub();
+      clearInterval(id);
+    };
+  }, [resetToken, seed]);
+
+  useEffect(() => {
+    if (!stepToken || !sim.current) return;
+    for (let i = 0; i < 10; i++) sim.current.tick(0.1);
+    const snap = sim.current.snapshot();
+    sim.current.sample(snap);
+    useStore.getState().setSnapshot(snap);
+  }, [stepToken]);
+}
+
+function Canvas() {
+  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addComponent, select } = useStore();
+  const templateId = useStore((s) => s.templateId);
+  const stageKey = useStore((s) => `${s.stageId}:${s.resetToken}`);
+  const rf = useReactFlow();
+  const { screenToFlowPosition, fitView } = rf;
+  useEffect(() => {
+    // development-only camera handle for scripted recordings
+    if (process.env.NODE_ENV !== 'production') (window as unknown as { __aisdRf: unknown }).__aisdRf = rf;
+  }, [rf]);
+
+  // leave room for the floating panels (palette left, HUD top, tour right, status bottom)
+  const paletteOpen = useStore((s) => s.paletteOpen);
+  const mode = useStore((s) => s.mode);
+  useEffect(() => {
+    const fit = () => fitView({ padding: { top: '120px', bottom: '70px', left: paletteOpen ? '320px' : '40px', right: mode === 'stage' ? '400px' : '60px' }, duration: 450, maxZoom: 1 });
+    const t = window.setTimeout(fit, 80);
+    let r = 0;
+    const onResize = () => {
+      clearTimeout(r);
+      r = window.setTimeout(fit, 200);
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(r);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [templateId, stageKey, paletteOpen, mode, fitView]);
+
+  const onDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      const type = e.dataTransfer.getData('application/aisd');
+      if (!type) return;
+      addComponent(type, screenToFlowPosition({ x: e.clientX - 120, y: e.clientY - 40 }));
+    },
+    [addComponent, screenToFlowPosition],
+  );
+
+  return (
+    <div className="canvas" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodeClick={(_, n) => n.type === 'component' && select(n.id)}
+        onPaneClick={() => select(null)}
+        minZoom={0.15}
+        maxZoom={1.8}
+        className="dark"
+        proOptions={{ hideAttribution: true }}
+        deleteKeyCode={['Backspace', 'Delete']}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="rgba(45,45,45,0.22)" />
+        <Controls showInteractive={false} position="bottom-right" />
+      </ReactFlow>
+      {nodes.length === 0 && (
+        <div className="canvas-empty">
+          <h2>Design an AI system</h2>
+          <p>Drag components from the palette and connect them left → right.</p>
+          <p className="muted">Start with User Traffic, end with Response. It runs live as you build.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusBar() {
+  const nodes = useStore((s) => s.nodes);
+  const edges = useStore((s) => s.edges);
+  const t = useStore((s) => s.snapshot?.system.t ?? 0);
+  const inFlight = useStore((s) => s.snapshot?.system.inFlight ?? 0);
+  const comps = nodes.filter((n) => n.type === 'component');
+  const byCat = CATEGORIES.map((c) => [c, comps.filter((n) => REGISTRY[n.data.type]?.category === c).length] as const).filter(([, n]) => n > 0);
+  return (
+    <div className="float statusbar">
+      <span>{comps.length} components</span>
+      <span className="muted">{byCat.map(([c, n]) => `${n} ${c.toLowerCase()}`).join(', ')}</span>
+      <span>{edges.length} connections</span>
+      <span>{Math.round(inFlight)} in flight</span>
+      <span>
+        Time <b>{t.toFixed(1)}s</b>
+      </span>
+    </div>
+  );
+}
+
+function Hints() {
+  const sel = useStore((s) => s.selected);
+  return (
+    <div className="hints">
+      {sel ? (
+        <>
+          <span>Edit settings live</span>
+          <span>Delete to remove</span>
+          <span>Esc to deselect</span>
+        </>
+      ) : (
+        <>
+          <span>Drag from palette</span>
+          <span>Connect handles left → right</span>
+          <span>Space to pause</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Toast() {
+  const error = useStore((s) => s.error);
+  if (!error) return null;
+  return (
+    <div className="toast" onClick={() => useStore.setState({ error: null })}>
+      {error}
+    </div>
+  );
+}
+
+/** Load the requested stage (or the sandbox) once progress is hydrated, and autosave stage drafts. */
+function useMode(mode: Mode, stageId?: string) {
+  const hydrated = useHydrateProgress();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!hydrated) return;
+    const s = useStore.getState();
+    if (mode === 'stage' && stageId) s.loadStage(stageId);
+    else if (s.mode !== 'sandbox') s.loadTemplate('rag');
+    setReady(true);
+  }, [hydrated, mode, stageId]);
+  useEffect(() => {
+    if (mode !== 'stage' || !stageId || !ready) return;
+    let t = 0;
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.nodes === prev.nodes && s.edges === prev.edges) return;
+      clearTimeout(t);
+      t = window.setTimeout(() => {
+        const st = useStore.getState();
+        if (st.stageId === stageId) useProgress.getState().saveDraft(stageId, st.nodes.map((n) => ({ ...n, selected: false })), st.edges);
+      }, 500);
+    });
+    return () => {
+      unsub();
+      clearTimeout(t);
+    };
+  }, [mode, stageId, ready]);
+  return ready;
+}
+
+export function Designer({ mode = 'sandbox', stageId }: { mode?: Mode; stageId?: string }) {
+  const ready = useMode(mode, stageId);
+  if (!ready) return <div className="loading-screen">Sharpening pencils…</div>;
+  return <DesignerInner mode={mode} />;
+}
+
+function DesignerInner({ mode }: { mode: Mode }) {
+  useLiveLoop();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.key === 'Escape') useStore.getState().select(null);
+      if (e.key === ' ' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        const s = useStore.getState();
+        s.setPlaying(!s.playing);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return (
+    <ReactFlowProvider>
+      <div className="stage">
+        <Canvas />
+        <div className="top-row">
+          <Brand />
+          <Hud />
+          <RightActions />
+        </div>
+        <Hints />
+        <Library />
+        {mode === 'stage' ? <StagePanel /> : <Tour />}
+        <Inspector />
+        <StatusBar />
+        <Results />
+        <Toast />
+      </div>
+    </ReactFlowProvider>
+  );
+}

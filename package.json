@@ -1,0 +1,41 @@
+{
+  "name": "aisd",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "oxlint",
+    "smoke": "tsx scripts/smoke.ts",
+    "gradcheck": "tsx scripts/gradcheck.ts",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "check:stages": "tsx scripts/curriculum-check.ts",
+    "check:live": "tsx scripts/live-smoke.ts",
+    "check": "tsc --noEmit && tsx scripts/curriculum-check.ts && tsx scripts/smoke.ts > /dev/null && tsx scripts/gradcheck.ts",
+    "check:families": "tsx scripts/families.ts",
+    "video": "tsx scripts/video/record.ts",
+    "video:capture": "tsx scripts/video/capture.ts",
+    "video:voice": ".venv-tts/bin/python scripts/video/voice.py",
+    "video:edit": "tsx scripts/video/edit.ts",
+    "video:cinematic": "npm run video:capture && npm run video:voice && npm run video:edit"
+  },
+  "dependencies": {
+    "@xyflow/react": "^13.0.3",
+    "lucide-react": "^1.85.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.94.0",
+    "playwright-core": "^1.65.2",
+    "tsx": "^4.23.15",
+    "typescript": "~7.0.2"
+  }
+}

@@ -1,0 +1,255 @@
+'use client';
+import type { Connection, Edge, EdgeChangeset, Node, NodeChangeset } from '@xyflow/react';
+import { create } from 'zustand';
+import type { LiveSnapshot } from './engine/live';
+import { REGISTRY } from './engine/registry';
+import { STAGES, evaluate } from './engine/curriculum';
+import { simulate, type Design } from './engine/simulate';
+import { IN_ID, OUT_ID, buildStageGraph } from './engine/stageDesign';
+import { useProgress } from './progress';
+import { TEMPLATES, Y_SCALE, materialize, type TourStep } from './engine/templates';
+import type { Params, RunResult } from './engine/types';
+
+export type NodeData = { type: string; params: Params; label?: string; text?: string };
+export type FlowNode = Node<NodeData, 'component' | 'note'>;
+
+export type Mode = 'sandbox' | 'stage';
+
+interface State {
+  mode: Mode;
+  stageId: string | null;
+  nodes: FlowNode[];
+  edges: Edge[];
+  selected: string | null;
+  templateId: string;
+  baselineRps: number;
+  // live simulation
+  playing: boolean;
+  speed: number;
+  snapshot: LiveSnapshot | null;
+  resetToken: number;
+  stepToken: number;
+  // batch report
+  result: RunResult | null;
+  reportOpen: boolean;
+  reporting: boolean;
+  error: string | null;
+  seed: number;
+  // ui
+  paletteOpen: boolean;
+  tourStep: number | null;
+  // actions
+  onNodesChange: (c: NodeChangeset<FlowNode>) => void;
+  onEdgesChange: (c: EdgeChangeset<Edge>) => void;
+  onConnect: (c: Connection) => void;
+  addComponent: (type: string, pos: { x: number; y: number }) => void;
+  /** Add a part without dragging; in stage mode it is appended just before the stage output. */
+  appendComponent: (type: string, fallbackPos: { x: number; y: number }) => void;
+  updateParams: (id: string, patch: Params) => void;
+  /** Swap a node to another variant of the same family, keeping its connections. */
+  swapType: (id: string, type: string) => void;
+  setLabel: (id: string, label: string) => void;
+  remove: (id: string) => void;
+  select: (id: string | null) => void;
+  loadTemplate: (id: string) => void;
+  loadStage: (stageId: string, fresh?: boolean) => void;
+  setLoad: (rps: number) => void;
+  setPlaying: (v: boolean) => void;
+  setSpeed: (v: number) => void;
+  reset: () => void;
+  step: () => void;
+  setSnapshot: (s: LiveSnapshot) => void;
+  runReport: (open?: boolean) => void;
+  setReportOpen: (v: boolean) => void;
+  setPaletteOpen: (v: boolean) => void;
+  setTourStep: (v: number | null) => void;
+  applyTour: (s: TourStep) => void;
+}
+
+let idCounter = 1;
+const nextId = (type: string) => `${type.split('-')[0]}${idCounter++}`;
+
+function fromTemplate(id: string) {
+  const t = TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[0];
+  const m = materialize(t);
+  const nodes: FlowNode[] = m.nodes.map((n) => ({ id: n.id, type: 'component', position: n.position, data: { type: n.type, params: n.params, label: n.label } }));
+  for (const [i, note] of (t.notes ?? []).entries())
+    nodes.push({ id: `note-${i}`, type: 'note', position: { x: note.x, y: note.y * Y_SCALE }, data: { type: 'note', params: {}, text: note.text }, selectable: false, connectable: false });
+  const traffic = m.nodes.find((n) => n.type === 'traffic');
+  return {
+    nodes,
+    edges: m.edges.map<Edge>((e) => ({ ...e, type: 'flow' })),
+    baselineRps: Number(traffic?.params.rps ?? 1),
+  };
+}
+
+export function toDesign(nodes: FlowNode[], edges: Edge[]): Design {
+  return {
+    nodes: nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, label: n.data.label })),
+    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle })),
+  };
+}
+
+function fromStage(stageId: string, fresh = false) {
+  const stage = STAGES.find((s) => s.id === stageId)!;
+  const draft = fresh ? undefined : useProgress.getState().drafts[stageId];
+  if (draft) {
+    // drafts may reference saved components that were deleted since
+    const ok = draft.nodes.every((n) => n.type !== 'component' || REGISTRY[n.data.type]);
+    if (ok) return { nodes: draft.nodes.map((n) => lock(n)), edges: draft.edges, baselineRps: Number(stage.traffic.rps) };
+  }
+  const g = buildStageGraph(stage, stage.starter, stage.starterEdges, () => undefined);
+  const nodes: FlowNode[] = g.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...(n.params ?? {}) } } }));
+  const edges: Edge[] = g.edges.map(([s, t, h], i) => ({ id: `e${i}-${s}-${t}`, source: s, target: t, sourceHandle: h ?? REGISTRY[g.nodes.find((n) => n.id === s)!.type]?.outputs[0]?.id, type: 'flow' }));
+  return { nodes, edges, baselineRps: Number(stage.traffic.rps) };
+}
+
+const lock = (n: FlowNode): FlowNode => (n.id === IN_ID || n.id === OUT_ID ? { ...n, deletable: false } : n);
+
+export const useStore = create<State>((set, get) => ({
+  ...fromTemplate('selfhost'),
+  mode: 'sandbox',
+  stageId: null,
+  selected: null,
+  templateId: 'selfhost',
+  playing: true,
+  speed: 1,
+  snapshot: null,
+  resetToken: 0,
+  stepToken: 0,
+  result: null,
+  reportOpen: false,
+  reporting: false,
+  error: null,
+  seed: 42,
+  paletteOpen: true,
+  tourStep: 0,
+
+  onNodesChange: (c) => set({ nodes: c.applyTo(get().nodes) }),
+  onEdgesChange: (c) => set({ edges: c.applyTo(get().edges) }),
+  onConnect: (c) => {
+    if (c.source === c.target) return;
+    // one edge per output port: replace existing
+    const edges = get().edges.filter((e) => !(e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null)));
+    set({ edges: [...edges, { ...c, type: 'flow', id: `e-${c.source}-${c.sourceHandle}-${c.target}-${Date.now()}` }] });
+  },
+  addComponent: (type, pos) => {
+    const def = REGISTRY[type];
+    if (!def) return;
+    if (get().mode === 'stage' && (def.isSource || def.isSink)) {
+      set({ error: 'This stage already has its input and output.' });
+      return;
+    }
+    if (def.isSource && get().nodes.some((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource)) {
+      set({ error: 'Only one traffic source per design (for now).' });
+      return;
+    }
+    const id = nextId(type);
+    set({ nodes: [...get().nodes, { id, type: 'component', position: pos, data: { type, params: { ...def.defaults } } }], selected: id });
+  },
+  appendComponent: (type, fallbackPos) => {
+    const def = REGISTRY[type];
+    if (!def) return;
+    const { nodes, edges, selected } = get();
+    const comps = nodes.filter((n) => n.type === 'component');
+    // sidecars sit beside the request path: park them in a row under the design
+    if (def.sidecar) {
+      const path = comps.filter((n) => !REGISTRY[n.data.type]?.sidecar);
+      const side = comps.filter((n) => REGISTRY[n.data.type]?.sidecar);
+      const minX = Math.min(0, ...path.map((n) => n.position.x));
+      const maxY = Math.max(0, ...path.map((n) => n.position.y));
+      return get().addComponent(type, { x: minX + (side.length % 8) * 250, y: maxY + 240 + Math.floor(side.length / 8) * 120 });
+    }
+    // insert after the selected part, otherwise just before the output
+    const isSink = (id: string) => !!REGISTRY[nodes.find((n) => n.id === id)?.data.type ?? '']?.isSink;
+    const into = (selected && edges.find((e) => e.source === selected)) || edges.find((e) => isSink(e.target));
+    const src = into ? nodes.find((n) => n.id === into.source) : undefined;
+    if (!into || !src || !def.inputs) return get().addComponent(type, fallbackPos);
+    const before = new Set(nodes.map((n) => n.id));
+    const at = { x: src.position.x + 330, y: src.position.y };
+    get().addComponent(type, at);
+    const added = get().nodes.find((n) => !before.has(n.id));
+    if (!added) return;
+    const outPort = def.outputs[0]?.id;
+    set({
+      // make room: everything to the right on the same row slides over one slot
+      nodes: get().nodes.map((n) =>
+        n.id !== added.id && n.type === 'component' && !REGISTRY[n.data.type]?.sidecar && n.position.x > src.position.x + 5 && Math.abs(n.position.y - src.position.y) < 200
+          ? { ...n, position: { x: n.position.x + 330, y: n.position.y } }
+          : n,
+      ),
+      edges: [
+        ...get().edges.filter((e) => e.id !== into.id),
+        { id: `e-${into.source}-${added.id}-${Date.now()}`, source: into.source, sourceHandle: into.sourceHandle, target: added.id, type: 'flow' },
+        ...(outPort ? [{ id: `e-${added.id}-${into.target}-${Date.now()}`, source: added.id, sourceHandle: outPort, target: into.target, type: 'flow' }] : []),
+      ],
+    });
+  },
+  swapType: (id, type) => {
+    const def = REGISTRY[type];
+    if (!def) return;
+    const keys = new Set(def.params.map((p) => p.key));
+    const outs = def.outputs.map((o) => o.id);
+    set({
+      nodes: get().nodes.map((n) => {
+        if (n.id !== id) return n;
+        const kept = Object.fromEntries(Object.entries(n.data.params).filter(([k]) => keys.has(k)));
+        return { ...n, data: { ...n.data, type, label: undefined, params: { ...def.defaults, ...kept } } };
+      }),
+      edges: get()
+        .edges.filter((e) => e.source !== id || outs.length === 1 || outs.includes(e.sourceHandle ?? ''))
+        .filter((e) => e.target !== id || def.inputs)
+        .map((e) => (e.source === id && outs.length === 1 ? { ...e, sourceHandle: outs[0] } : e)),
+    });
+  },
+  updateParams: (id, patch) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, params: { ...n.data.params, ...patch } } } : n)) }),
+  setLabel: (id, label) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label: label || undefined } } : n)) }),
+  remove: (id) => (get().mode === 'stage' && (id === IN_ID || id === OUT_ID) ? undefined : set({ nodes: get().nodes.filter((n) => n.id !== id), edges: get().edges.filter((e) => e.source !== id && e.target !== id), selected: null })),
+  select: (id) => set({ selected: id }),
+  loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
+  loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
+  setLoad: (rps) => {
+    const src = get().nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
+    if (src) get().updateParams(src.id, { rps: +rps.toPrecision(3) });
+  },
+  setPlaying: (playing) => set({ playing }),
+  setSpeed: (speed) => set({ speed }),
+  reset: () => set({ resetToken: get().resetToken + 1, snapshot: null }),
+  step: () => set({ stepToken: get().stepToken + 1, playing: false }),
+  setSnapshot: (snapshot) => set({ snapshot }),
+  setReportOpen: (reportOpen) => set({ reportOpen }),
+  setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
+  setTourStep: (tourStep) => set({ tourStep }),
+  applyTour: (s) => {
+    const a = s.action;
+    if (!a) return;
+    if (a.load !== undefined) get().setLoad(a.load);
+    if (a.patch) get().updateParams(a.patch.node, a.patch.params);
+    if (a.select) set({ selected: a.select });
+  },
+
+  runReport: (open = true) => {
+    const { nodes, edges, seed } = get();
+    set({ reporting: true, error: null, reportOpen: open || get().reportOpen });
+    setTimeout(() => {
+      try {
+        const result = simulate(toDesign(nodes, edges), seed);
+        set({ result, reporting: false });
+        const { mode, stageId } = get();
+        const stage = stageId ? STAGES.find((x) => x.id === stageId) : undefined;
+        if (mode === 'stage' && stage) {
+          const ev = evaluate(stage, result);
+          useProgress.getState().setResult(stage.id, { at: Date.now(), passed: ev.every((e) => e.pass), values: Object.fromEntries(ev.map((e) => [e.target.id, e.value])) });
+        }
+      } catch (err) {
+        set({ error: (err as Error).message, reporting: false, reportOpen: false });
+        return;
+      }
+    }, 30);
+  },
+}));
+
+// Development-only handle for automated UI testing.
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'production') {
+  (window as unknown as { __aisd: unknown }).__aisd = { useStore };
+}

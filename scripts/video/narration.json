@@ -1,0 +1,10 @@
+[
+  "Here's how to design a production DeepSeek agent harness, step by step.",
+  "A bare DeepSeek model gets half the tasks right, and attacks walk straight in.",
+  "Add a loop and tools: more gets done, but rate limits bite, and rogue code escapes.",
+  "Run that code in a Firecracker micro V.M. Breaches: zero.",
+  "Compact the context, cache the prefix: failures vanish, and cost drops by two thirds.",
+  "Guardrails and scoped permissions stop every attack.",
+  "Autoscaling workers and durable retries push success past ninety percent.",
+  "Wrap it in evals, tracing and C.I. That's production."
+]

@@ -1,0 +1,149 @@
+// User-built components: a saved sub-graph that runs as a single node. Inner nodes keep their
+// own state and stats under a namespaced id (`<outerId>/<innerId>`), so two copies never share a cache.
+import { COMPONENTS, REGISTRY } from './registry';
+import type { Category, ComponentDef, NodeInstance, Outcome, Params, RunCtx, SimRequest } from './types';
+import { stats } from './util';
+
+export interface SavedNode {
+  id: string;
+  type: string;
+  params: Params;
+  label?: string;
+  x: number;
+  y: number;
+}
+export interface SavedComponent {
+  id: string;
+  name: string;
+  stageId: string;
+  category: Category;
+  glyph: string;
+  createdAt: number;
+  nodes: SavedNode[];
+  edges: { id: string; source: string; target: string; sourceHandle?: string | null }[];
+  entry: string; // first inner node after the stage input
+  metrics: { label: string; value: string }[];
+}
+
+const visitedBy = new WeakMap<SimRequest, Map<string, NodeInstance[]>>();
+
+export function compositeType(sc: SavedComponent) {
+  return `my:${sc.id}`;
+}
+
+export function compositeDef(sc: SavedComponent): ComponentDef {
+  const byId = new Map(sc.nodes.map((n) => [n.id, n]));
+  const out = new Map<string, SavedComponent['edges']>();
+  for (const e of sc.edges) {
+    if (!out.has(e.source)) out.set(e.source, []);
+    out.get(e.source)!.push(e);
+  }
+  const ns = (outer: NodeInstance, n: SavedNode): NodeInstance => ({ id: `${outer.id}/${n.id}`, type: n.type, params: n.params });
+
+  return {
+    type: compositeType(sc),
+    name: sc.name,
+    category: sc.category,
+    glyph: sc.glyph,
+    stageId: sc.stageId,
+    ready: [...new Set(sc.nodes.flatMap((n) => REGISTRY[n.type]?.ready ?? []))],
+    blurb: `Your ${sc.name}: ${sc.nodes.filter((n) => n.type !== 'stage-out').length} parts you wired and tested. ${sc.metrics.map((m) => `${m.label} ${m.value}`).join(' · ')}`,
+    model: `Runs the exact graph you built: ${sc.nodes
+      .filter((n) => n.type !== 'stage-out')
+      .map((n) => REGISTRY[n.type]?.name ?? n.type)
+      .join(' → ')}. Each inner part keeps its own state (caches, queues, breakers).`,
+    failureModes: ['Inherits every failure mode of its parts'],
+    sources: [],
+    inputs: true,
+    outputs: [{ id: 'out' }],
+    params: [],
+    defaults: {},
+    subtitle: () => sc.metrics.slice(0, 2).map((m) => `${m.label} ${m.value}`).join(' · '),
+    prepare(node, ctx) {
+      for (const n of sc.nodes) REGISTRY[n.type]?.prepare?.(ns(node, n), ctx);
+    },
+    process(req, node, ctx): Outcome {
+      const start = req.latencyMs;
+      const outerStep = req.trace[req.trace.length - 1];
+      let cur = byId.get(sc.entry);
+      const visited: NodeInstance[] = [];
+      const attempts = new Map<string, number>();
+      let hops = 0;
+      const finish = (o: Outcome): Outcome => {
+        if (outerStep) outerStep.ms = req.latencyMs - start + (outerStep.ms > 0 ? 0 : 0);
+        let m = visitedBy.get(req);
+        if (!m) visitedBy.set(req, (m = new Map()));
+        m.set(node.id, visited);
+        return o;
+      };
+      while (cur && hops++ < 64) {
+        if (cur.type === 'stage-out') return finish({ kind: 'next' });
+        const def = REGISTRY[cur.type];
+        if (!def) break;
+        const inst = ns(node, cur);
+        stats(ctx, inst.id).visits++;
+        // inner spend() attributes ms to the outer trace step; keep the outer step as the owner
+        const mark = req.trace.length;
+        req.trace.push({ nodeId: inst.id, ms: 0 });
+        visited.push(inst);
+        const o = def.process ? def.process(req, inst, ctx) : ({ kind: 'next' } as Outcome);
+        req.trace.length = mark;
+        if (o.kind === 'stop') return finish(o);
+        if (o.kind === 'error') {
+          // inner reliability nodes (retry / fallback) get the first chance
+          let handled = false;
+          for (let i = visited.length - 2; i >= 0; i--) {
+            const h = visited[i];
+            const hd = REGISTRY[h.type];
+            if (!hd?.handleError) continue;
+            const a = attempts.get(h.id) ?? 0;
+            const d = hd.handleError(req, h, ctx, a, o.reason, o.retryable);
+            if (d.kind === 'retry') {
+              attempts.set(h.id, a + 1);
+              req.latencyMs += d.backoffMs;
+              handled = true;
+            } else if (d.kind === 'fallback') {
+              const innerId = h.id.slice(node.id.length + 1);
+              const e = (out.get(innerId) ?? []).find((x) => (x.sourceHandle ?? 'out') === d.port);
+              if (e) {
+                cur = byId.get(e.target);
+                attempts.set(h.id, 99);
+                handled = true;
+                hops++;
+              }
+            }
+            break;
+          }
+          if (handled && req.latencyMs <= ctx.timeoutMs) continue;
+          return finish(o);
+        }
+        const edges = out.get(cur.id) ?? [];
+        const e = o.port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === o.port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
+        if (!e) break;
+        cur = byId.get(e.target);
+      }
+      return finish({ kind: 'next' });
+    },
+    onComplete(req, node, ctx) {
+      for (const inst of visitedBy.get(req)?.get(node.id) ?? []) REGISTRY[inst.type]?.onComplete?.(req, inst, ctx);
+    },
+  };
+}
+
+export function registerComposite(sc: SavedComponent) {
+  const def = compositeDef(sc);
+  REGISTRY[def.type] = def;
+  const i = COMPONENTS.findIndex((c) => c.type === def.type);
+  if (i >= 0) COMPONENTS[i] = def;
+  else COMPONENTS.push(def);
+  return def;
+}
+
+export function unregisterComposite(id: string) {
+  const t = `my:${id}`;
+  delete REGISTRY[t];
+  const i = COMPONENTS.findIndex((c) => c.type === t);
+  if (i >= 0) COMPONENTS.splice(i, 1);
+}
+
+export type { RunCtx };
