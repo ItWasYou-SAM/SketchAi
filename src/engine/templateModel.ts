@@ -1,0 +1,303 @@
+// Templates: user-designed components or whole systems, each with any number of full-design variants.
+// Every variant runs as its own composite (`tpl:<tid>:<vid>`); a template's variants share one family,
+// so the in-node switcher swaps between them like built-in variants. Pure: no React, no storage.
+import { registerComposite, unregisterComposite, type SavedComponent, type SavedNode } from './composite';
+import { STAGES } from './curriculum';
+import { COMPONENTS, FAMILIES, REGISTRY } from './registry';
+import { IN_ID, OUT_ID, stageTraffic } from './stageDesign';
+import type { Category, ComponentDef } from './types';
+
+export interface TemplateVariant {
+  id: string;
+  name: string;
+  notes?: string;
+  nodes: SavedNode[];
+  edges: SavedComponent['edges'];
+  annotations?: { x: number; y: number; text: string }[];
+  metrics: { label: string; value: string }[];
+  updatedAt: number;
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  kind: 'component' | 'system';
+  category: Category;
+  glyph: string;
+  description?: string;
+  /** stageId when created by clearing a stage on the Learn path. */
+  origin?: string;
+  createdAt: number;
+  updatedAt: number;
+  defaultVariant: string;
+  variants: TemplateVariant[];
+}
+
+export const variantType = (tid: string, vid: string) => `tpl:${tid}:${vid}`;
+export const templateFamily = (tid: string) => `tpl:${tid}`;
+
+export function parseVariantType(type: string): { tid: string; vid: string } | null {
+  const m = /^tpl:([^:]+):(.+)$/.exec(type);
+  return m ? { tid: m[1], vid: m[2] } : null;
+}
+
+export function newId(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const withDefaults = (type: string, params: SavedNode['params'] = {}) => ({ ...(REGISTRY[type]?.defaults ?? {}), ...params });
+
+export function blankVariant(kind: Template['kind'], name: string): TemplateVariant {
+  const nodes: SavedNode[] =
+    kind === 'component'
+      ? [
+          { id: IN_ID, type: 'traffic', params: withDefaults('traffic'), x: 0, y: 0 },
+          { id: OUT_ID, type: 'stage-out', params: {}, x: 900, y: 0 },
+        ]
+      : [
+          { id: IN_ID, type: 'traffic', params: withDefaults('traffic'), x: 0, y: 0 },
+          { id: 'resp', type: 'response', params: withDefaults('response'), x: 900, y: 0 },
+        ];
+  return { id: newId('v'), name, nodes, edges: [], metrics: [], updatedAt: Date.now() };
+}
+
+const sourceOf = (v: TemplateVariant) => v.nodes.find((n) => n.id === IN_ID) ?? v.nodes.find((n) => REGISTRY[n.type]?.isSource);
+
+export function toSaved(t: Template, v: TemplateVariant): SavedComponent {
+  const src = sourceOf(v);
+  const entry = src && v.edges.find((e) => e.source === src.id);
+  if (!src || !entry) throw new Error('Connect In to your first part.');
+  return {
+    id: `${t.id}:${v.id}`,
+    type: variantType(t.id, v.id),
+    family: templateFamily(t.id),
+    name: `${t.name} · ${v.name}`,
+    stageId: '',
+    category: t.category,
+    glyph: t.glyph,
+    createdAt: t.createdAt,
+    nodes: v.nodes.filter((n) => n.id !== src.id),
+    edges: v.edges.filter((e) => e.source !== src.id),
+    entry: entry.target,
+    metrics: v.metrics,
+  };
+}
+
+export function referencedTemplates(v: TemplateVariant): Set<string> {
+  const out = new Set<string>();
+  for (const n of v.nodes) {
+    const p = parseVariantType(n.type);
+    if (p) out.add(p.tid);
+  }
+  return out;
+}
+
+/** Would saving `v` into template `tid` make that template contain itself (directly or nested)? */
+export function wouldCycle(all: Template[], tid: string, v: TemplateVariant): boolean {
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const seen = new Set<string>();
+  const stack = [...referencedTemplates(v)];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (cur === tid) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const w of byId.get(cur)?.variants ?? []) stack.push(...referencedTemplates(w));
+  }
+  return false;
+}
+
+const registered = new Set<string>();
+
+function missingDef(type: string, t: Template, v: TemplateVariant, why: string): ComponentDef {
+  return {
+    type,
+    family: templateFamily(t.id),
+    name: `${t.name} · ${v.name}`,
+    category: t.category,
+    glyph: t.glyph,
+    blurb: `Broken: ${why}`,
+    model: 'This variant cannot run until the missing part is restored or removed.',
+    failureModes: [why],
+    sources: [],
+    inputs: true,
+    outputs: [{ id: 'out' }],
+    params: [],
+    defaults: {},
+    process: () => ({ kind: 'error', reason: 'missing part', retryable: false }),
+  };
+}
+
+function putDef(def: ComponentDef) {
+  REGISTRY[def.type] = def;
+  const i = COMPONENTS.findIndex((c) => c.type === def.type);
+  if (i >= 0) COMPONENTS[i] = def;
+  else COMPONENTS.push(def);
+}
+
+/** Replace every registered template variant with `all`, dependencies first. */
+export function registerAll(all: Template[]): { broken: string[] } {
+  for (const type of registered) {
+    unregisterComposite('', type);
+    const p = parseVariantType(type);
+    if (p) delete FAMILIES[templateFamily(p.tid)];
+  }
+  registered.clear();
+  const byType = new Map<string, { t: Template; v: TemplateVariant }>();
+  for (const t of all) for (const v of t.variants) byType.set(variantType(t.id, v.id), { t, v });
+  const broken: string[] = [];
+  const state = new Map<string, 'visiting' | 'done'>();
+
+  const visit = (type: string): boolean => {
+    const st = state.get(type);
+    if (st === 'done') return !broken.includes(type);
+    if (st === 'visiting') return false; // cycle in stored data
+    state.set(type, 'visiting');
+    const { t, v } = byType.get(type)!;
+    let why = '';
+    for (const n of v.nodes) {
+      if (parseVariantType(n.type)) {
+        if (!byType.has(n.type)) why ||= `uses a template variant that no longer exists (${n.type})`;
+        else if (!visit(n.type)) why ||= 'contains itself or a broken template';
+      } else if (!REGISTRY[n.type]) why ||= `unknown part "${n.type}"`;
+    }
+    if (!why) {
+      try {
+        registerComposite(toSaved(t, v));
+      } catch (e) {
+        why = (e as Error).message;
+      }
+    }
+    if (why) {
+      broken.push(type);
+      putDef(missingDef(type, t, v, why));
+    }
+    registered.add(type);
+    state.set(type, 'done');
+    return !why;
+  };
+
+  for (const t of all) FAMILIES[templateFamily(t.id)] = { name: t.name, blurb: t.description ?? `Your ${t.kind === 'system' ? 'system' : 'component'} template with ${t.variants.length} variant${t.variants.length === 1 ? '' : 's'}.` };
+  for (const type of byType.keys()) visit(type);
+  return { broken };
+}
+
+// ---------------------------------------------------------------- learn-path saves
+
+const stageTemplateId = (stageId: string) => `stage-${stageId}`;
+
+/** Turn a stage save into a component-template variant (`my:*` parts point at their templates). */
+function variantFromSaved(sc: SavedComponent, name: string, stageOf: (savedId: string) => string | undefined): TemplateVariant {
+  const stage = STAGES.find((s) => s.id === sc.stageId);
+  const rewrite = (type: string) => {
+    if (!type.startsWith('my:')) return type;
+    const id = type.slice(3);
+    const st = stageOf(id);
+    return st ? variantType(stageTemplateId(st), id) : type;
+  };
+  return {
+    id: sc.id,
+    name,
+    nodes: [{ id: IN_ID, type: 'traffic', params: stage ? stageTraffic(stage) : withDefaults('traffic'), x: -300, y: 0 }, ...sc.nodes.map((n) => ({ ...n, type: rewrite(n.type) }))],
+    edges: [{ id: `e-${IN_ID}-${sc.entry}`, source: IN_ID, target: sc.entry, sourceHandle: 'out' }, ...sc.edges],
+    metrics: sc.metrics,
+    updatedAt: sc.createdAt,
+  };
+}
+
+function addStageVariant(all: Template[], sc: SavedComponent, name: string, stageOf: (id: string) => string | undefined): Template[] {
+  const tid = stageTemplateId(sc.stageId);
+  const v = variantFromSaved(sc, name, stageOf);
+  const cur = all.find((t) => t.id === tid);
+  if (cur) return all.map((t) => (t === cur ? { ...t, updatedAt: Math.max(t.updatedAt, sc.createdAt), variants: [...t.variants.filter((x) => x.id !== v.id), v] } : t));
+  const stage = STAGES.find((s) => s.id === sc.stageId);
+  const t: Template = {
+    id: tid,
+    name: stage?.save.name ?? sc.name,
+    kind: 'component',
+    category: sc.category,
+    glyph: sc.glyph,
+    description: stage ? `Built on the Learn path, stage ${stage.n}: ${stage.title}.` : undefined,
+    origin: sc.stageId,
+    createdAt: sc.createdAt,
+    updatedAt: sc.createdAt,
+    defaultVariant: v.id,
+    variants: [v],
+  };
+  return [...all, t];
+}
+
+/** Copy legacy stage saves into templates: one per stage, one variant per save. */
+export function migrateLegacy(saved: SavedComponent[]): Template[] {
+  const stageOf = new Map(saved.map((s) => [s.id, s.stageId]));
+  let out: Template[] = [];
+  for (const sc of [...saved].sort((a, b) => a.createdAt - b.createdAt)) out = addStageVariant(out, sc, sc.name, (id) => stageOf.get(id));
+  return out;
+}
+
+/** A stage was just cleared and saved: add it as a variant of that stage's template (create if needed). */
+export function appendStageVariant(all: Template[], stageId: string, name: string, sc: SavedComponent): Template[] {
+  const known = new Map<string, string>();
+  for (const t of all) if (t.origin) for (const v of t.variants) known.set(v.id, t.origin);
+  return addStageVariant(all, { ...sc, stageId }, name, (id) => known.get(id) ?? (id.includes('-') ? STAGES.find((s) => id.startsWith(`${s.id}-`))?.id : undefined));
+}
+
+// ---------------------------------------------------------------- export / import
+
+export function exportTemplates(all: Template[], ids?: string[]): string {
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const keep = new Set<string>();
+  const add = (id: string) => {
+    if (keep.has(id) || !byId.has(id)) return;
+    keep.add(id);
+    for (const v of byId.get(id)!.variants) for (const r of referencedTemplates(v)) add(r);
+  };
+  for (const id of ids ?? all.map((t) => t.id)) add(id);
+  return JSON.stringify({ version: 1, templates: all.filter((t) => keep.has(t.id)) }, null, 2);
+}
+
+export function importTemplates(json: string, existing: Template[]): { added: Template[]; skipped: string[] } {
+  let data: { version?: number; templates?: Template[] };
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return { added: [], skipped: ['The file is not valid JSON.'] };
+  }
+  if (data.version !== 1 || !Array.isArray(data.templates)) return { added: [], skipped: ['Not an AISD templates file (expected version 1).'] };
+  const taken = new Set(existing.map((t) => t.id));
+  const idMap = new Map<string, string>();
+  for (const t of data.templates) {
+    const id = taken.has(t.id) || idMap.has(t.id) ? newId('t') : t.id;
+    idMap.set(t.id, id);
+    taken.add(id);
+  }
+  const remap = (type: string) => {
+    const p = parseVariantType(type);
+    return p && idMap.has(p.tid) ? variantType(idMap.get(p.tid)!, p.vid) : type;
+  };
+  let pending = data.templates.map((t) => ({ ...t, id: idMap.get(t.id)!, variants: t.variants.map((v) => ({ ...v, nodes: v.nodes.map((n) => ({ ...n, type: remap(n.type) })) })) }));
+  const skipped: string[] = [];
+  // drop variants with unknown parts until stable (a dropped variant can break one that nests it)
+  const known = new Set<string>();
+  for (const t of existing) for (const v of t.variants) known.add(variantType(t.id, v.id));
+  for (let changed = true; changed; ) {
+    changed = false;
+    const avail = new Set(known);
+    for (const t of pending) for (const v of t.variants) avail.add(variantType(t.id, v.id));
+    pending = pending
+      .map((t) => ({
+        ...t,
+        variants: t.variants.filter((v) => {
+          const bad = v.nodes.find((n) => (parseVariantType(n.type) ? !avail.has(n.type) : !REGISTRY[n.type]));
+          if (bad) {
+            skipped.push(`${t.name} · ${v.name}: unknown part "${bad.type}"`);
+            changed = true;
+          }
+          return !bad;
+        }),
+      }))
+      .filter((t) => t.variants.length > 0);
+  }
+  const added = pending.map((t) => (t.variants.some((v) => v.id === t.defaultVariant) ? t : { ...t, defaultVariant: t.variants[0].id }));
+  return { added, skipped };
+}
