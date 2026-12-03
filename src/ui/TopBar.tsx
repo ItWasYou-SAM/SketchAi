@@ -4,8 +4,9 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 const LINKS = [
-  { href: '/', label: 'Path', match: (p: string) => p === '/' || p.startsWith('/stage') },
+  { href: '/', label: 'Templates', match: (p: string) => p === '/' || p.startsWith('/templates') },
   { href: '/sandbox', label: 'Sandbox', match: (p: string) => p === '/sandbox' },
+  { href: '/learn', label: 'Learn', match: (p: string) => p === '/learn' || p.startsWith('/stage') },
   { href: '/lab', label: 'Model Lab', match: (p: string) => p === '/lab' },
   { href: '/library', label: 'Library', match: (p: string) => p === '/library' },
 ];

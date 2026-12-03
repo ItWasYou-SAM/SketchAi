@@ -3,8 +3,9 @@ import { ChevronDown, ChevronUp, Copy, FilePlus, Pencil, RotateCcw, Save, Star, 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { variantType } from '../engine/templateModel';
-import { canvasToVariant, liveMetrics, useStore } from '../store';
+import { simulate } from '../engine/simulate';
+import { metricsOf, variantType } from '../engine/templateModel';
+import { canvasToVariant, liveMetrics, toDesign, useStore } from '../store';
 import { editorHref, useTemplates } from '../templates';
 
 /** Right-hand panel in template mode: the template's variants, and save / add / rename / delete. */
@@ -30,18 +31,27 @@ export function VariantBar() {
     window.setTimeout(() => setNote(null), 2400);
   };
 
-  const save = () => {
-    const { nodes, edges, snapshot } = useStore.getState();
+  /** Numbers saved with a variant come from the seeded report — the live window may still hold an earlier design. */
+  const measure = () => {
+    const { nodes, edges, seed } = useStore.getState();
     try {
-      T.saveVariant(t.id, v.id, { ...canvasToVariant(nodes, edges), metrics: liveMetrics(snapshot) });
+      return metricsOf(simulate(toDesign(nodes, edges), seed));
+    } catch {
+      return [];
+    }
+  };
+  const save = () => {
+    const { nodes, edges } = useStore.getState();
+    try {
+      T.saveVariant(t.id, v.id, { ...canvasToVariant(nodes, edges), metrics: measure() });
       flash(`Saved “${v.name}”.`);
     } catch (e) {
       useStore.setState({ error: (e as Error).message });
     }
   };
   const addVariant = (copy: boolean) => {
-    const { nodes, edges, snapshot } = useStore.getState();
-    const from = copy ? { ...v, ...canvasToVariant(nodes, edges), metrics: liveMetrics(snapshot) } : undefined;
+    const { nodes, edges } = useStore.getState();
+    const from = copy ? { ...v, ...canvasToVariant(nodes, edges), metrics: measure() } : undefined;
     const nv = T.addVariant(t.id, from, copy ? `${v.name} copy` : undefined);
     if (nv) go(nv.id);
   };

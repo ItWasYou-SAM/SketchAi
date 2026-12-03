@@ -1,5 +1,5 @@
-import { PathPage } from '@/ui/PathPage';
+import { TemplatesPage } from '@/ui/TemplatesPage';
 
 export default function Page() {
-  return <PathPage />;
+  return <TemplatesPage />;
 }

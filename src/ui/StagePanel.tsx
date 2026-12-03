@@ -6,6 +6,7 @@ import { STAGES, evaluate } from '../engine/curriculum';
 import { packageComponent } from '../engine/stageDesign';
 import { useProgress } from '../progress';
 import { toDesign, useStore } from '../store';
+import { useTemplates } from '../templates';
 import { STAGE_ICON } from './icons';
 
 export function StagePanel() {
@@ -93,7 +94,7 @@ export function StagePanel() {
                 </Link>
               )}
               {isCleared && !next && (
-                <Link className="btn btn-primary next-btn" href="/">
+                <Link className="btn btn-primary next-btn" href="/learn">
                   You shipped it. Back to the path →
                 </Link>
               )}
@@ -129,6 +130,7 @@ function SaveDialog({ stageId, variant, onClose }: { stageId: string; variant: b
       const sc = packageComponent(stage, design, positions, name.trim() || stage.save.name, ev.map((e) => ({ label: e.target.label, value: e.target.fmt(e.value) })));
       const p = useProgress.getState();
       p.addSaved(sc);
+      useTemplates.getState().addStageTemplate(stageId, sc.name, sc);
       const first = !p.cleared.includes(stageId);
       p.clear(stageId);
       if (first) setDone(true);
@@ -184,7 +186,7 @@ function Celebrate({ stageId, name, onClose }: { stageId: string; name: string; 
             Stage {stage.n}: {stage.title}
           </h2>
           <p>
-            <b>{name}</b> is in your toolbox.{next ? ` Stage ${next.n} (${next.title}) is unlocked.` : ' You built an AI system from scratch to production.'}
+            <b>{name}</b> is in your toolbox, and saved as a variant in your templates.{next ? ` Stage ${next.n} (${next.title}) is unlocked.` : ' You built an AI system from scratch to production.'}
           </p>
           <div className="modal-actions">
             <button className="btn" onClick={onClose}>
@@ -195,7 +197,7 @@ function Celebrate({ stageId, name, onClose }: { stageId: string; name: string; 
                 Stage {next.n} →
               </Link>
             ) : (
-              <Link className="btn btn-primary" href="/">
+              <Link className="btn btn-primary" href="/learn">
                 Back to the path
               </Link>
             )}

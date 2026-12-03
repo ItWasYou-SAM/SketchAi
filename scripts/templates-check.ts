@@ -94,6 +94,7 @@ export function pack(d: Design, name = 'part'): SavedComponent {
 
   check('variant type round-trip', JSON.stringify(M.parseVariantType(M.variantType('a', 'b'))) === '{"tid":"a","vid":"b"}' && M.parseVariantType('my:x') === null);
   check('blank component has In and Out', JSON.stringify(M.blankVariant('component', 'v').nodes.map((n) => n.id)) === '["in","out"]');
+  check('blank variants come pre-wired so + inserts in between', M.blankVariant('component', 'v').edges.some((e) => e.source === 'in' && e.target === 'out') && M.blankVariant('system', 'v').edges.some((e) => e.source === 'in' && e.target === 'resp'));
 
   const retA = comp('hybrid', [sn('ch', 'chunker')], ['ch']);
   const retT = tpl('ret', 'component', [retA]);
@@ -144,6 +145,14 @@ export function pack(d: Design, name = 'part'): SavedComponent {
     threw = true;
   }
   check('missing dependency is listed as broken and does not crash', r2.broken.includes('tpl:O:v1') && !threw && (r3?.counts.error ?? 0) > 0, JSON.stringify(r2));
+
+  // saved numbers come from the seeded run, not the live rolling window
+  const sysRun = simulate(design([node('in', 'traffic'), node('t', 'tpl:sys:main'), node('resp', 'response')], [['in', 't'], ['t', 'resp']]), 42);
+  const ms = M.metricsOf(sysRun);
+  const failing = ms.find((m) => m.label === 'failing');
+  check('metricsOf: accuracy, p99, $/1k, failing from a report', ['accuracy', 'p99', '$/1k req', 'failing'].every((l) => ms.some((m) => m.label === l)) && failing?.value === `${(((sysRun.counts.error + sysRun.counts.timeout) / sysRun.requests) * 100).toFixed(1)}%`, JSON.stringify(ms));
+  const retRun = simulate(toRunnable(buildStageGraph(STAGES[0], STAGES[0].reference.nodes, STAGES[0].reference.edges, () => undefined)), 42);
+  check('metricsOf: retrieval components report miss rate, not accuracy', M.metricsOf(retRun).some((m) => m.label === 'retrieval miss') && !M.metricsOf(retRun).some((m) => m.label === 'accuracy'), JSON.stringify(M.metricsOf(retRun)));
 
   // legacy migration: retriever save + a RAG save that contains it
   const legacyRet: SavedComponent = { id: 'retrieval-1', name: 'My Retriever', stageId: 'retrieval', category: 'Retrieval', glyph: 'R', createdAt: 1, nodes: [{ id: 'ch', type: 'chunker', params: {}, x: 0, y: 0 }, { id: 'out', type: 'stage-out', params: {}, x: 0, y: 0 }], edges: [se('ch', 'out')], entry: 'ch', metrics: [] };

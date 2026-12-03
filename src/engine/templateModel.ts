@@ -5,7 +5,8 @@ import { registerComposite, unregisterComposite, type SavedComponent, type Saved
 import { STAGES } from './curriculum';
 import { COMPONENTS, FAMILIES, REGISTRY } from './registry';
 import { IN_ID, OUT_ID, stageTraffic } from './stageDesign';
-import type { Category, ComponentDef } from './types';
+import { TEMPLATES, Y_SCALE, materialize } from './templates';
+import type { Category, ComponentDef, RunResult } from './types';
 
 export interface TemplateVariant {
   id: string;
@@ -58,7 +59,8 @@ export function blankVariant(kind: Template['kind'], name: string): TemplateVari
           { id: IN_ID, type: 'traffic', params: withDefaults('traffic'), x: 0, y: 0 },
           { id: 'resp', type: 'response', params: withDefaults('response'), x: 900, y: 0 },
         ];
-  return { id: newId('v'), name, nodes, edges: [], metrics: [], updatedAt: Date.now() };
+  const edges = [{ id: `e-${IN_ID}-${nodes[1].id}`, source: IN_ID, target: nodes[1].id, sourceHandle: 'out' }];
+  return { id: newId('v'), name, nodes, edges, metrics: [], updatedAt: Date.now() };
 }
 
 const sourceOf = (v: TemplateVariant) => v.nodes.find((n) => n.id === IN_ID) ?? v.nodes.find((n) => REGISTRY[n.type]?.isSource);
@@ -182,6 +184,22 @@ export function registerAll(all: Template[]): { broken: string[] } {
   return { broken };
 }
 
+// ---------------------------------------------------------------- saved numbers
+
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const msF = (x: number) => (x >= 1000 ? `${(x / 1000).toFixed(2)} s` : `${x.toFixed(0)} ms`);
+const usdF = (x: number) => (x >= 100 ? `$${x.toFixed(0)}` : x >= 1 ? `$${x.toFixed(2)}` : `$${x.toFixed(3)}`);
+
+/** Headline numbers stored with a variant, from a seeded report (stable, unlike the live window). */
+export function metricsOf(r: RunResult): TemplateVariant['metrics'] {
+  const out: TemplateVariant['metrics'] = [];
+  const miss = r.quality.retrievalFailureRate;
+  if (!r.quality.answered && miss !== null && miss !== undefined) out.push({ label: 'retrieval miss', value: pct(miss) });
+  else if (r.quality.answered) out.push({ label: 'accuracy', value: pct(r.quality.accuracy ?? 0) });
+  out.push({ label: 'p99', value: msF(r.latency.p99) }, { label: '$/1k req', value: usdF(r.costPer1k) }, { label: 'failing', value: pct(r.requests ? (r.counts.error + r.counts.timeout) / r.requests : 0) });
+  return out;
+}
+
 // ---------------------------------------------------------------- learn-path saves
 
 const stageTemplateId = (stageId: string) => `stage-${stageId}`;
@@ -301,3 +319,23 @@ export function importTemplates(json: string, existing: Template[]): { added: Te
   const added = pending.map((t) => (t.variants.some((v) => v.id === t.defaultVariant) ? t : { ...t, defaultVariant: t.variants[0].id }));
   return { added, skipped };
 }
+
+// ---------------------------------------------------------------- starters
+
+/** A built-in Sandbox starter as a variant (its traffic source becomes In). */
+export function starterVariant(id: string): TemplateVariant {
+  const t = TEMPLATES.find((x) => x.id === id)!;
+  const m = materialize(t);
+  const src = m.nodes.find((n) => n.type === 'traffic')!.id;
+  const rid = (x: string) => (x === src ? IN_ID : x);
+  return {
+    id: 'starter',
+    name: 'v1',
+    nodes: m.nodes.map((n) => ({ id: rid(n.id), type: n.type, params: n.params, label: n.label, x: n.position.x, y: n.position.y })),
+    edges: m.edges.map((e) => ({ id: e.id, source: rid(e.source), target: rid(e.target), sourceHandle: e.sourceHandle ?? null })),
+    annotations: (t.notes ?? []).map((n) => ({ x: n.x, y: n.y * Y_SCALE, text: n.text })),
+    metrics: [],
+    updatedAt: Date.now(),
+  };
+}
+

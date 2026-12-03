@@ -73,6 +73,8 @@ export function Library() {
     if (n) setCenter(n.position.x + 136, n.position.y + 60, { zoom: Math.max(0.7, getZoom()), duration: 450 });
   };
   const searching = q.trim().length > 0;
+  // your own templates start open; built-in families start closed
+  const isOpen = (g: Group) => searching || !!g.flat || (open[g.key] ?? isTemplatePart(g.items[0]));
 
   const groups = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -164,10 +166,10 @@ export function Library() {
               g.items.length === 1 && !g.flat && !isTemplatePart(g.items[0]) ? (
                 item(g.items[0])
               ) : (
-                <div key={g.key} className={`fam ${open[g.key] || searching || g.flat ? 'open' : ''}`}>
+                <div key={g.key} className={`fam ${isOpen(g) ? 'open' : ''}`}>
                   {!g.flat && (
-                    <button className="fam-head" aria-expanded={!!(open[g.key] || searching)} onClick={() => setOpenFam({ ...open, [g.key]: !open[g.key] })} title={g.blurb}>
-                      {open[g.key] || searching ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                    <button className="fam-head" aria-expanded={isOpen(g)} onClick={() => setOpenFam({ ...open, [g.key]: !isOpen(g) })} title={g.blurb}>
+                      {isOpen(g) ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                       <span className="fam-name">{g.name}</span>
                       <span className="fam-count">
                         {g.items.length} variant{g.items.length === 1 ? '' : 's'}
@@ -179,7 +181,7 @@ export function Library() {
                       </span>
                     </button>
                   )}
-                  {(open[g.key] || searching || g.flat) && <div className="fam-items">{g.items.map(item)}</div>}
+                  {isOpen(g) && <div className="fam-items">{g.items.map(item)}</div>}
                 </div>
               ),
             )}
