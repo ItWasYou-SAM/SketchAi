@@ -1,0 +1,102 @@
+// Analyse any model whose config is published: paste a Hugging Face `config.json`.
+// Decoder-only LLMs (Llama, Mistral, Qwen, Mixtral, Gemma, Phi…) and Whisper-style ASR are modelled exactly;
+// fields that change nothing in the arithmetic are listed as notes rather than silently dropped.
+import type { ArchConfig } from './analytic';
+import type { AsrConfig } from './speech';
+
+export type Parsed = { kind: 'llm'; cfg: ArchConfig; name: string; notes: string[] } | { kind: 'asr'; cfg: AsrConfig; name: string; notes: string[] } | { error: string };
+
+type J = Record<string, unknown>;
+const n = (o: J, ...keys: string[]): number | undefined => {
+  for (const k of keys) if (typeof o[k] === 'number' && Number.isFinite(o[k])) return o[k] as number;
+  return undefined;
+};
+const bytesOf = (dtype: unknown) => (dtype === 'float32' ? 4 : dtype === 'int8' || dtype === 'float8_e4m3fn' ? 1 : 2);
+const BIAS_BY_TYPE = new Set(['qwen2', 'qwen2_moe']);
+const LEARNED_POS = new Set(['gpt2', 'gpt_neo', 'opt']);
+
+export function parseHfConfig(text: string): Parsed {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { error: 'That is not valid JSON. Paste the full contents of the model’s config.json.' };
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { error: 'Expected a JSON object (the contents of config.json).' };
+  let o = raw as J;
+  const notes: string[] = [];
+  const type = String(o.model_type ?? 'unknown');
+
+  if (type === 'whisper' || (n(o, 'd_model') !== undefined && n(o, 'encoder_layers') !== undefined)) {
+    const d = n(o, 'd_model');
+    const enc = n(o, 'encoder_layers');
+    const heads = n(o, 'encoder_attention_heads');
+    if (!d || !enc || !heads) return { error: 'Speech config is missing d_model, encoder_layers or encoder_attention_heads.' };
+    return {
+      kind: 'asr',
+      name: String(o._name_or_path ?? type),
+      notes,
+      cfg: {
+        melBins: n(o, 'num_mel_bins') ?? 80,
+        audioCtx: n(o, 'max_source_positions') ?? 1500,
+        dModel: d,
+        encLayers: enc,
+        decLayers: n(o, 'decoder_layers') ?? 0,
+        heads,
+        ffnDim: n(o, 'encoder_ffn_dim') ?? 4 * d,
+        vocab: n(o, 'vocab_size') ?? 51865,
+        textCtx: n(o, 'max_target_positions') ?? 448,
+        bytes: bytesOf(o.torch_dtype),
+      },
+    };
+  }
+
+  if (n(o, 'hidden_size', 'n_embd', 'd_model') === undefined && typeof o.text_config === 'object' && o.text_config) {
+    notes.push(`This is a ${type} model: analysing its language model (text_config). Vision / audio towers are not counted.`);
+    o = { ...(o.text_config as J), torch_dtype: (o.text_config as J).torch_dtype ?? o.torch_dtype };
+  }
+  const d = n(o, 'hidden_size', 'n_embd', 'd_model');
+  const layers = n(o, 'num_hidden_layers', 'n_layer', 'num_layers');
+  const heads = n(o, 'num_attention_heads', 'n_head');
+  const vocab = n(o, 'vocab_size');
+  const missing = [!d && 'hidden_size', !layers && 'num_hidden_layers', !heads && 'num_attention_heads', !vocab && 'vocab_size'].filter(Boolean);
+  if (missing.length) return { error: `Can’t analyse this config: missing ${missing.join(', ')}. Decoder-only LLM and Whisper configs are supported.` };
+
+  const kvHeads = n(o, 'num_key_value_heads', 'num_kv_heads') ?? heads!;
+  const headDim = n(o, 'head_dim') ?? Math.round(d! / heads!);
+  const experts = n(o, 'num_local_experts', 'num_experts', 'n_routed_experts') ?? 1;
+  const topK = n(o, 'num_experts_per_tok', 'moe_top_k') ?? 1;
+  const ffnDim = (experts > 1 ? n(o, 'moe_intermediate_size') : undefined) ?? n(o, 'intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d!;
+  const gated = LEARNED_POS.has(type) ? false : String(o.hidden_act ?? 'silu') !== 'gelu_new' || type.startsWith('gemma');
+  const learned = LEARNED_POS.has(type);
+  if (n(o, 'n_shared_experts', 'shared_expert_intermediate_size')) notes.push('Shared experts are not modelled separately (counted as routed experts).');
+  if (n(o, 'kv_lora_rank', 'q_lora_rank')) notes.push('Multi-head latent attention (kv_lora_rank) is modelled as standard GQA — KV cache will be overstated.');
+  if (o.sliding_window) notes.push(`Sliding-window attention (${o.sliding_window}) is not modelled: KV cache shown for full context.`);
+  if (o.quantization_config) notes.push('Quantized checkpoint: weight bytes from torch_dtype, not the quantization scheme.');
+
+  return {
+    kind: 'llm',
+    name: String(o._name_or_path ?? type),
+    notes,
+    cfg: {
+      vocab: vocab!,
+      dModel: d!,
+      layers: layers!,
+      heads: heads!,
+      kvHeads,
+      headDim,
+      ffnType: experts > 1 ? 'moe-swiglu' : gated ? 'swiglu' : 'gelu',
+      ffnDim,
+      experts,
+      topK: Math.min(topK, experts),
+      norm: learned ? 'layernorm' : 'rmsnorm',
+      placement: 'pre',
+      qkNorm: type === 'qwen3' || type === 'olmo2',
+      pos: learned ? 'learned' : 'rope',
+      ctx: n(o, 'max_position_embeddings', 'n_positions', 'seq_length') ?? 4096,
+      tied: o.tie_word_embeddings === true || (o.tie_word_embeddings === undefined && (learned || type.startsWith('gemma'))),
+      bias: o.attention_bias === true || BIAS_BY_TYPE.has(type) || learned,
+      bytes: bytesOf(o.torch_dtype),
+    },
+  };
+}

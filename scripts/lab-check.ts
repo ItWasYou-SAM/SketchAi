@@ -66,5 +66,27 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('parallel codebooks generate faster than flattened', ttsPar.rtf < ttsSlow.rtf);
 }
 
+// ---------------------------------------------------------------- Task 3: Hugging Face config analyser
+{
+  const H = await import('../src/lab/hfConfig');
+  const { analyze } = await import('../src/lab/analytic');
+  const { analyzeAsr, ASR_PRESETS } = await import('../src/lab/speech');
+  const llama = JSON.stringify({ architectures: ['LlamaForCausalLM'], hidden_size: 4096, intermediate_size: 14336, max_position_embeddings: 131072, model_type: 'llama', num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, rms_norm_eps: 1e-5, rope_theta: 500000, tie_word_embeddings: false, torch_dtype: 'bfloat16', vocab_size: 128256 });
+  const a = H.parseHfConfig(llama);
+  check('llama 3.1 8B config → 8.03B', 'kind' in a && a.kind === 'llm' && near(analyze(a.cfg).total, 8.03e9, 0.005), JSON.stringify(a).slice(0, 200));
+  const mix = H.parseHfConfig(JSON.stringify({ model_type: 'mixtral', hidden_size: 4096, intermediate_size: 14336, num_attention_heads: 32, num_hidden_layers: 32, num_key_value_heads: 8, num_local_experts: 8, num_experts_per_tok: 2, vocab_size: 32000, max_position_embeddings: 32768, tie_word_embeddings: false }));
+  check('mixtral config → MoE 8 experts, top-2, ≈46.7B', 'kind' in mix && mix.kind === 'llm' && mix.cfg.ffnType === 'moe-swiglu' && mix.cfg.experts === 8 && mix.cfg.topK === 2 && near(analyze(mix.cfg).total, 46.7e9, 0.01));
+  const wh = H.parseHfConfig(JSON.stringify({ model_type: 'whisper', d_model: 384, encoder_layers: 4, decoder_layers: 4, encoder_attention_heads: 6, encoder_ffn_dim: 1536, num_mel_bins: 80, vocab_size: 51865, max_source_positions: 1500, max_target_positions: 448 }));
+  check('whisper config → same as the tiny preset', 'kind' in wh && wh.kind === 'asr' && analyzeAsr(wh.cfg).total === analyzeAsr(ASR_PRESETS[0].cfg).total);
+  const nested = H.parseHfConfig(JSON.stringify({ model_type: 'llava', text_config: JSON.parse(llama) }));
+  check('multimodal config: analyses its text model', 'kind' in nested && nested.kind === 'llm' && nested.notes.some((n) => /text_config/.test(n)));
+  const bad = H.parseHfConfig('{ not json');
+  check('not JSON → clear error', 'error' in bad && /JSON/.test(bad.error));
+  const unknown = H.parseHfConfig(JSON.stringify({ model_type: 'mystery', foo: 1 }));
+  check('unknown shape → error naming what is missing', 'error' in unknown && /hidden_size/.test(unknown.error));
+  const fp32 = H.parseHfConfig(JSON.stringify({ ...JSON.parse(llama), torch_dtype: 'float32' }));
+  check('dtype sets bytes per weight', 'kind' in fp32 && fp32.kind === 'llm' && fp32.cfg.bytes === 4);
+}
+
 console.log(failed ? `\n${failed} LAB CHECK(S) FAILED` : '\nALL LAB CHECKS PASS');
 process.exit(failed ? 1 : 0);
