@@ -33,7 +33,7 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('validate: zero layers rejected (tts)', S.validate('tts', { ...t, layers: 0 }).length > 0);
   check('validate: presets are clean', S.ASR_PRESETS.every((x) => S.validate('asr', x.cfg).length === 0) && S.TTS_PRESETS.every((x) => S.validate('tts', x.cfg).length === 0));
   const { ARCH_PRESETS } = await import('../src/lab/analytic');
-  check('validate: kv heads must divide heads (llm)', S.validate('llm', { ...ARCH_PRESETS[1].cfg, kvHeads: 7 }).length > 0 && S.validate('llm', ARCH_PRESETS[1].cfg).length === 0);
+  check('validate: kv heads must divide heads (llm)', S.validate('llm', { ...ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg, kvHeads: 7 }).length > 0 && S.validate('llm', ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg).length === 0);
 }
 
 // ---------------------------------------------------------------- Task 2: performance model
@@ -93,7 +93,7 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   const V = await import('../src/lab/pipeline');
   const { ARCH_PRESETS } = await import('../src/lab/analytic');
   const { ASR_PRESETS, TTS_PRESETS } = await import('../src/lab/speech');
-  const base = { asr: ASR_PRESETS[2].cfg, llm: ARCH_PRESETS[1].cfg, tts: TTS_PRESETS[1].cfg, gpu: 'h100', utteranceS: 4, promptTokens: 1500, thinkingTokens: 0, firstSentenceTokens: 15 };
+  const base = { asr: ASR_PRESETS[2].cfg, llm: ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg, tts: TTS_PRESETS[1].cfg, gpu: 'h100', utteranceS: 4, promptTokens: 1500, thinkingTokens: 0, firstSentenceTokens: 15 };
   const r = V.runVoicePipeline(base);
   const seq = r.stages.every((s, i) => i === 0 || Math.abs(s.startMs - (r.stages[i - 1].startMs + r.stages[i - 1].ms)) < 1e-9);
   const last = r.stages[r.stages.length - 1];
@@ -107,6 +107,14 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   const { useModels } = await import('../src/lab/myModels');
   const m = useModels.getState().save({ name: 'Mine', kind: 'asr', cfg: ASR_PRESETS[0].cfg });
   check('saved designs: save and remove', useModels.getState().models.some((x) => x.id === m.id) && (useModels.getState().remove(m.id), !useModels.getState().models.some((x) => x.id === m.id)));
+}
+
+// ---------------------------------------------------------------- small "System 1" presets match published sizes
+{
+  const { ARCH_PRESETS, analyze } = await import('../src/lab/analytic');
+  const tot = (id: string) => analyze(ARCH_PRESETS.find((x) => x.id === id)?.cfg ?? ARCH_PRESETS[0].cfg).total;
+  check('Llama 3.2 1B preset = 1.24B', !!ARCH_PRESETS.find((x) => x.id === 'llama32-1b') && near(tot('llama32-1b'), 1.236e9, 0.005), M(tot('llama32-1b')));
+  check('Qwen2.5 0.5B preset = 0.49B', !!ARCH_PRESETS.find((x) => x.id === 'qwen05b') && near(tot('qwen05b'), 0.494e9, 0.01), M(tot('qwen05b')));
 }
 
 console.log(failed ? `\n${failed} LAB CHECK(S) FAILED` : '\nALL LAB CHECKS PASS');

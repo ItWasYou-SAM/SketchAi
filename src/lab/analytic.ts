@@ -31,6 +31,14 @@ export const ARCH_PRESETS: { id: string; name: string; published: string; cfg: A
     cfg: { vocab: 50257, dModel: 768, layers: 12, heads: 12, kvHeads: 12, headDim: 64, ffnType: 'gelu', ffnDim: 3072, experts: 1, topK: 1, norm: 'layernorm', placement: 'pre', qkNorm: false, pos: 'learned', ctx: 1024, tied: true, bias: true, bytes: 2 },
   },
   {
+    id: 'qwen05b', name: 'Qwen2.5 0.5B', published: '0.49B',
+    cfg: { vocab: 151936, dModel: 896, layers: 24, heads: 14, kvHeads: 2, headDim: 64, ffnType: 'swiglu', ffnDim: 4864, experts: 1, topK: 1, norm: 'rmsnorm', placement: 'pre', qkNorm: false, pos: 'rope', ctx: 32768, tied: true, bias: true, bytes: 2 },
+  },
+  {
+    id: 'llama32-1b', name: 'Llama 3.2 1B', published: '1.24B',
+    cfg: { vocab: 128256, dModel: 2048, layers: 16, heads: 32, kvHeads: 8, headDim: 64, ffnType: 'swiglu', ffnDim: 8192, experts: 1, topK: 1, norm: 'rmsnorm', placement: 'pre', qkNorm: false, pos: 'rope', ctx: 131072, tied: true, bias: false, bytes: 2 },
+  },
+  {
     id: 'llama8b', name: 'Llama 3.1 8B', published: '8.03B',
     cfg: { vocab: 128256, dModel: 4096, layers: 32, heads: 32, kvHeads: 8, headDim: 128, ffnType: 'swiglu', ffnDim: 14336, experts: 1, topK: 1, norm: 'rmsnorm', placement: 'pre', qkNorm: false, pos: 'rope', ctx: 131072, tied: false, bias: false, bytes: 2 },
   },

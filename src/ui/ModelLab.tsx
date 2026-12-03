@@ -390,7 +390,7 @@ function Experiment() {
 
 export function ModelLab() {
   const [presetId, setPresetId] = useState('llama8b');
-  const [cfg, setCfg] = useState<ArchConfig>(ARCH_PRESETS[1].cfg);
+  const [cfg, setCfg] = useState<ArchConfig>(ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg);
   const preset = useMemo(() => ARCH_PRESETS.find((p) => p.id === presetId), [presetId]);
   return (
     <div className="page">
