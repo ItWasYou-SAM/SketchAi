@@ -86,6 +86,12 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('unknown shape → error naming what is missing', 'error' in unknown && /hidden_size/.test(unknown.error));
   const fp32 = H.parseHfConfig(JSON.stringify({ ...JSON.parse(llama), torch_dtype: 'float32' }));
   check('dtype sets bytes per weight', 'kind' in fp32 && fp32.kind === 'llm' && fp32.cfg.bytes === 4);
+  const pythia = H.parseHfConfig(JSON.stringify({ model_type: 'gpt_neox', hidden_act: 'gelu', hidden_size: 2048, intermediate_size: 8192, num_attention_heads: 16, num_hidden_layers: 24, vocab_size: 50304, max_position_embeddings: 2048, tie_word_embeddings: false, torch_dtype: 'float16' }));
+  check('plain-GELU model (Pythia 1.4B) is not treated as gated → 1.41B', 'kind' in pythia && pythia.kind === 'llm' && pythia.cfg.ffnType === 'gelu' && near(analyze(pythia.cfg).total, 1.414e9, 0.01), 'kind' in pythia ? `${pythia.kind} ${'cfg' in pythia ? JSON.stringify(pythia.cfg).slice(0, 80) : ''}` : pythia.error);
+  const gemma = H.parseHfConfig(JSON.stringify({ model_type: 'gemma2', hidden_activation: 'gelu_pytorch_tanh', hidden_size: 2304, intermediate_size: 9216, num_attention_heads: 8, num_key_value_heads: 4, head_dim: 256, num_hidden_layers: 26, vocab_size: 256000 }));
+  check('Gemma (gated GELU) stays gated', 'kind' in gemma && gemma.kind === 'llm' && gemma.cfg.ffnType === 'swiglu');
+  const bart = H.parseHfConfig(JSON.stringify({ model_type: 'bart', is_encoder_decoder: true, d_model: 768, encoder_layers: 6, decoder_layers: 6, encoder_attention_heads: 12, decoder_attention_heads: 12, encoder_ffn_dim: 3072, num_hidden_layers: 6, vocab_size: 50265 }));
+  check('text encoder-decoder (BART) → clear “not supported”, not a speech model', 'error' in bart && /encoder-decoder/i.test(bart.error), JSON.stringify(bart).slice(0, 120));
 }
 
 // ---------------------------------------------------------------- Task 4: voice pipeline + saved designs

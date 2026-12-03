@@ -27,7 +27,10 @@ export function parseHfConfig(text: string): Parsed {
   const notes: string[] = [];
   const type = String(o.model_type ?? 'unknown');
 
-  if (type === 'whisper' || (n(o, 'd_model') !== undefined && n(o, 'encoder_layers') !== undefined)) {
+  const speech = type === 'whisper' || n(o, 'num_mel_bins') !== undefined;
+  if (!speech && (o.is_encoder_decoder === true || n(o, 'encoder_layers') !== undefined))
+    return { error: `${type} is a text encoder-decoder model (like T5 or BART). Only decoder-only LLMs and Whisper-style speech models are supported so far.` };
+  if (speech) {
     const d = n(o, 'd_model');
     const enc = n(o, 'encoder_layers');
     const heads = n(o, 'encoder_attention_heads');
@@ -67,7 +70,9 @@ export function parseHfConfig(text: string): Parsed {
   const experts = n(o, 'num_local_experts', 'num_experts', 'n_routed_experts') ?? 1;
   const topK = n(o, 'num_experts_per_tok', 'moe_top_k') ?? 1;
   const ffnDim = (experts > 1 ? n(o, 'moe_intermediate_size') : undefined) ?? n(o, 'intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d!;
-  const gated = LEARNED_POS.has(type) ? false : String(o.hidden_act ?? 'silu') !== 'gelu_new' || type.startsWith('gemma');
+  // SwiGLU-style (gated) MLPs use SiLU; Gemma's is gated GELU. Plain GELU / ReLU MLPs (GPT-2, Pythia, Falcon, StarCoder) are not gated.
+  const act = String(o.hidden_act ?? o.hidden_activation ?? o.activation_function ?? 'silu');
+  const gated = !LEARNED_POS.has(type) && (type.startsWith('gemma') || /silu|swish|swiglu/.test(act));
   const learned = LEARNED_POS.has(type);
   if (n(o, 'n_shared_experts', 'shared_expert_intermediate_size')) notes.push('Shared experts are not modelled separately (counted as routed experts).');
   if (n(o, 'kv_lora_rank', 'q_lora_rank')) notes.push('Multi-head latent attention (kv_lora_rank) is modelled as standard GQA — KV cache will be overstated.');
