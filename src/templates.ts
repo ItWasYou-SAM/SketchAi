@@ -5,6 +5,9 @@ import type { SavedComponent } from './engine/composite';
 import { appendStageVariant, blankVariant, importTemplates, migrateLegacy, newId, registerAll, toSaved, variantType, wouldCycle, type Template, type TemplateVariant } from './engine/templateModel';
 import type { Category } from './engine/types';
 
+/** Where a template variant is edited. */
+export const editorHref = (tid: string, vid: string) => `/templates/${tid}?v=${vid}`;
+
 export type VariantDraft = Pick<TemplateVariant, 'nodes' | 'edges' | 'annotations'>;
 
 interface TemplatesState {

@@ -6,7 +6,9 @@ import { STAGES } from '../engine/curriculum';
 import { CATEGORIES, COMPONENTS, FAMILIES } from '../engine/registry';
 import { CATEGORY_COLOR, LAYER_LABEL, type ComponentDef } from '../engine/types';
 import { useProgress } from '../progress';
+import { parseVariantType, wouldCycle } from '../engine/templateModel';
 import { useStore } from '../store';
+import { useTemplates } from '../templates';
 import { TypeIcon } from './icons';
 
 const HIDDEN_IN_SANDBOX = new Set(['stage-out']);
@@ -15,7 +17,9 @@ const HIDDEN_IN_SANDBOX = new Set(['stage-out']);
 export function useAvailable(): ComponentDef[] {
   const mode = useStore((s) => s.mode);
   const stageId = useStore((s) => s.stageId);
+  const editing = useStore((s) => s.editing);
   const saved = useProgress((s) => s.saved);
+  const templates = useTemplates((s) => s.templates);
   return useMemo(() => {
     void saved; // re-evaluate when components are saved
     if (mode === 'stage') {
@@ -23,14 +27,23 @@ export function useAvailable(): ComponentDef[] {
       if (!stage) return [];
       return COMPONENTS.filter((c) => stage.palette.includes(c.type) || (c.stageId && stage.usesSaved.includes(c.stageId)));
     }
-    return COMPONENTS.filter((c) => !HIDDEN_IN_SANDBOX.has(c.type));
-  }, [mode, stageId, saved]);
+    // legacy stage saves live on as templates; they stay in stages only
+    const base = COMPONENTS.filter((c) => !HIDDEN_IN_SANDBOX.has(c.type) && !c.type.startsWith('my:'));
+    if (mode !== 'template' || !editing) return base;
+    // a template may not contain itself, directly or through another template
+    return base.filter((c) => {
+      const p = parseVariantType(c.type);
+      return !p || (p.tid !== editing.tid && !wouldCycle(templates, editing.tid, { id: '', name: '', nodes: [{ id: 'x', type: c.type, params: {}, x: 0, y: 0 }], edges: [], metrics: [], updatedAt: 0 }));
+    });
+  }, [mode, stageId, saved, editing, templates]);
 }
+
+const isTemplatePart = (c: ComponentDef) => !!c.family?.startsWith('tpl:');
 
 /** Variants of the same family that are available right now (for the in-node switcher). */
 export function useSiblings(def: ComponentDef | undefined): ComponentDef[] {
   const available = useAvailable();
-  return useMemo(() => (def?.family && def.family !== 'io' && def.family !== 'reliability' ? available.filter((c) => c.family === def.family && c.category === def.category && c.category !== 'Saved') : []), [available, def]);
+  return useMemo(() => (def?.family && def.family !== 'io' && def.family !== 'reliability' ? available.filter((c) => c.family === def.family && c.category === def.category && (c.category !== 'Saved' || isTemplatePart(c))) : []), [available, def]);
 }
 
 interface Group {
@@ -38,6 +51,8 @@ interface Group {
   name: string;
   blurb: string;
   items: ComponentDef[];
+  /** Legacy stage saves: no family header, always open. */
+  flat?: boolean;
 }
 
 export function Library() {
@@ -68,9 +83,10 @@ export function Library() {
       if (!items.length) continue;
       const byFam = new Map<string, Group>();
       for (const c of items) {
-        const key = cat === 'Saved' ? `saved-${c.stageId}` : `${cat}:${c.family ?? c.type}`;
+        const flat = cat === 'Saved' && !isTemplatePart(c);
+        const key = flat ? `saved-${c.stageId}` : `${cat}:${c.family ?? c.type}`;
         const fam = c.family ? FAMILIES[c.family] : undefined;
-        if (!byFam.has(key)) byFam.set(key, { key, name: cat === 'Saved' ? 'Saved' : fam?.name ?? c.name, blurb: fam?.blurb ?? c.blurb, items: [] });
+        if (!byFam.has(key)) byFam.set(key, { key, name: flat ? 'Saved' : fam?.name ?? c.name, blurb: fam?.blurb ?? c.blurb, items: [], flat });
         byFam.get(key)!.items.push(c);
       }
       out.push({ cat, groups: [...byFam.values()] });
@@ -126,7 +142,7 @@ export function Library() {
     <aside className="float sketch-card library" aria-label="Component palette">
       <div className="lib-head">
         <span>
-          {mode === 'stage' ? 'Parts for this stage' : 'All parts'} <em>{available.length}</em>
+          {mode === 'stage' ? 'Parts for this stage' : 'All parts & templates'} <em>{available.length}</em>
         </span>
         <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Hide palette">
           <ChevronLeft size={18} />
@@ -145,15 +161,17 @@ export function Library() {
               </span>
             </h4>
             {gs.map((g) =>
-              g.items.length === 1 && cat !== 'Saved' ? (
+              g.items.length === 1 && !g.flat && !isTemplatePart(g.items[0]) ? (
                 item(g.items[0])
               ) : (
-                <div key={g.key} className={`fam ${open[g.key] || searching || cat === 'Saved' ? 'open' : ''}`}>
-                  {cat !== 'Saved' && (
+                <div key={g.key} className={`fam ${open[g.key] || searching || g.flat ? 'open' : ''}`}>
+                  {!g.flat && (
                     <button className="fam-head" aria-expanded={!!(open[g.key] || searching)} onClick={() => setOpenFam({ ...open, [g.key]: !open[g.key] })} title={g.blurb}>
                       {open[g.key] || searching ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
                       <span className="fam-name">{g.name}</span>
-                      <span className="fam-count">{g.items.length} variants</span>
+                      <span className="fam-count">
+                        {g.items.length} variant{g.items.length === 1 ? '' : 's'}
+                      </span>
                       <span className="fam-icons" aria-hidden="true">
                         {g.items.slice(0, 5).map((c) => (
                           <TypeIcon key={c.type} type={c.type} size={14} />
@@ -161,7 +179,7 @@ export function Library() {
                       </span>
                     </button>
                   )}
-                  {(open[g.key] || searching || cat === 'Saved') && <div className="fam-items">{g.items.map(item)}</div>}
+                  {(open[g.key] || searching || g.flat) && <div className="fam-items">{g.items.map(item)}</div>}
                 </div>
               ),
             )}
