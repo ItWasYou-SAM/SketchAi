@@ -23,12 +23,35 @@ export interface SavedComponent {
   edges: { id: string; source: string; target: string; sourceHandle?: string | null }[];
   entry: string; // first inner node after the stage input
   metrics: { label: string; value: string }[];
+  /** Override the engine type (default `my:<id>`) — templates use `tpl:<tid>:<vid>`. */
+  type?: string;
+  /** Variant family, so the in-node switcher can swap between siblings. */
+  family?: string;
+}
+
+const graphs = new Map<string, SavedComponent>();
+type Flat = { id: string; type: string; params: Params };
+
+/** The inner nodes of a registered composite type. */
+export function innerNodes(type: string): Flat[] | undefined {
+  return graphs.get(type)?.nodes;
+}
+
+/** These nodes plus every nested composite's inner nodes (ids namespaced `<outer>/<inner>`), recursively. */
+export function flattenNodes(nodes: Flat[], depth = 0): Flat[] {
+  const out: Flat[] = [];
+  for (const n of nodes) {
+    out.push(n);
+    const inner = depth < 32 ? innerNodes(n.type) : undefined;
+    if (inner) out.push(...flattenNodes(inner.map((x) => ({ id: `${n.id}/${x.id}`, type: x.type, params: x.params })), depth + 1));
+  }
+  return out;
 }
 
 const visitedBy = new WeakMap<SimRequest, Map<string, NodeInstance[]>>();
 
 export function compositeType(sc: SavedComponent) {
-  return `my:${sc.id}`;
+  return sc.type ?? `my:${sc.id}`;
 }
 
 export function compositeDef(sc: SavedComponent): ComponentDef {
@@ -42,6 +65,7 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
 
   return {
     type: compositeType(sc),
+    family: sc.family,
     name: sc.name,
     category: sc.category,
     glyph: sc.glyph,
@@ -51,7 +75,7 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
     model: `Runs the exact graph you built: ${sc.nodes
       .filter((n) => n.type !== 'stage-out')
       .map((n) => REGISTRY[n.type]?.name ?? n.type)
-      .join(' → ')}. Each inner part keeps its own state (caches, queues, breakers).`,
+      .join(' → ')}. Each inner part keeps its own state (caches, queues, breakers). An error no inner part handles leaves the template, so a retry placed before it re-runs the whole template.`,
     failureModes: ['Inherits every failure mode of its parts'],
     sources: [],
     inputs: true,
@@ -119,7 +143,11 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
         }
         const edges = out.get(cur.id) ?? [];
         const e = o.port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === o.port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
-        if (!e) break;
+        if (!e) {
+          // dangling output: same rule as the inline walk
+          if (def.isSink || def.isModel || req.servedBy !== undefined) return finish({ kind: 'stop', status: 'ok' });
+          return finish({ kind: 'error', reason: `no path from ${cur.label ?? def.name} to a model`, retryable: false });
+        }
         cur = byId.get(e.target);
       }
       return finish({ kind: 'next' });
@@ -132,6 +160,7 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
 
 export function registerComposite(sc: SavedComponent) {
   const def = compositeDef(sc);
+  graphs.set(def.type, sc);
   REGISTRY[def.type] = def;
   const i = COMPONENTS.findIndex((c) => c.type === def.type);
   if (i >= 0) COMPONENTS[i] = def;
@@ -139,8 +168,9 @@ export function registerComposite(sc: SavedComponent) {
   return def;
 }
 
-export function unregisterComposite(id: string) {
-  const t = `my:${id}`;
+export function unregisterComposite(id: string, type = `my:${id}`) {
+  const t = type;
+  graphs.delete(t);
   delete REGISTRY[t];
   const i = COMPONENTS.findIndex((c) => c.type === t);
   if (i >= 0) COMPONENTS.splice(i, 1);
