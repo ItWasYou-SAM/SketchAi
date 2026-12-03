@@ -373,17 +373,24 @@ export function importTemplates(json: string, existing: Template[]): { added: Te
   const skipped: string[] = [];
   const incoming = data.templates.map((t, i) => cleanTemplate(t, i, skipped)).filter((t): t is Template => t !== null);
   const taken = new Set(existing.map((t) => t.id));
-  const idMap = new Map<string, string>();
-  for (const t of incoming) {
-    const id = taken.has(t.id) || idMap.has(t.id) ? newId('t') : t.id;
-    idMap.set(t.id, id);
+  // ids become URL segments and `tpl:<tid>:<vid>` types: replace unsafe or clashing ones, and map every
+  // old type string to its new one exactly (never by parsing — an old id may itself contain ':')
+  const SAFE = /^[A-Za-z0-9_-]+$/;
+  const typeMap = new Map<string, string>();
+  const renamed = incoming.map((t) => {
+    const id = !SAFE.test(t.id) || taken.has(t.id) ? newId('t') : t.id;
     taken.add(id);
-  }
-  const remap = (type: string) => {
-    const p = parseVariantType(type);
-    return p && idMap.has(p.tid) ? variantType(idMap.get(p.tid)!, p.vid) : type;
-  };
-  let pending = incoming.map((t) => ({ ...t, origin: undefined, id: idMap.get(t.id)!, variants: t.variants.map((v) => ({ ...v, nodes: v.nodes.map((n) => ({ ...n, type: remap(n.type) })) })) }));
+    const vids = new Set<string>();
+    const variants = t.variants.map((v) => {
+      const vid = !SAFE.test(v.id) || vids.has(v.id) ? newId('v') : v.id;
+      vids.add(vid);
+      typeMap.set(`tpl:${t.id}:${v.id}`, variantType(id, vid));
+      return { ...v, id: vid };
+    });
+    const def = t.variants.findIndex((v) => v.id === t.defaultVariant);
+    return { ...t, id, variants, defaultVariant: variants[Math.max(0, def)].id };
+  });
+  let pending = renamed.map((t) => ({ ...t, origin: undefined, variants: t.variants.map((v) => ({ ...v, nodes: v.nodes.map((n) => ({ ...n, type: typeMap.get(n.type) ?? n.type })) })) }));
   // drop variants with unknown parts until stable (a dropped variant can break one that nests it)
   const known = new Set<string>();
   for (const t of existing) for (const v of t.variants) known.add(variantType(t.id, v.id));

@@ -12,8 +12,13 @@ const n = (o: J, ...keys: string[]): number | undefined => {
   return undefined;
 };
 const bytesOf = (dtype: unknown) => (dtype === 'float32' ? 4 : dtype === 'int8' || dtype === 'float8_e4m3fn' ? 1 : 2);
-const BIAS_BY_TYPE = new Set(['qwen2', 'qwen2_moe']);
-const LEARNED_POS = new Set(['gpt2', 'gpt_neo', 'opt']);
+const LEARNED_POS = new Set(['gpt2', 'gpt_neo', 'opt', 'gpt_bigcode']);
+/** LayerNorm (not RMSNorm) families; learned-position models are LayerNorm too. */
+const LAYERNORM = new Set([...LEARNED_POS, 'phi', 'gpt_neox', 'falcon', 'bloom', 'stablelm']);
+const BIAS_BY_TYPE = new Set([...LEARNED_POS, 'qwen2', 'qwen2_moe', 'phi', 'gpt_neox', 'bloom']);
+/** Families whose MLP is gated (SwiGLU / GeGLU) even when the config names no activation. */
+const GATED_BY_TYPE = /^(llama|mistral|mixtral|qwen|phi3|gemma|olmo|deepseek|internlm|yi|cohere|granite|starcoder2)/;
+const TIED_BY_DEFAULT = new Set([...LEARNED_POS, 'falcon']);
 
 export function parseHfConfig(text: string): Parsed {
   let raw: unknown;
@@ -49,14 +54,14 @@ export function parseHfConfig(text: string): Parsed {
         ffnDim: n(o, 'encoder_ffn_dim') ?? 4 * d,
         vocab: n(o, 'vocab_size') ?? 51865,
         textCtx: n(o, 'max_target_positions') ?? 448,
-        bytes: bytesOf(o.torch_dtype),
+        bytes: bytesOf(o.torch_dtype ?? o.dtype),
       },
     };
   }
 
   if (n(o, 'hidden_size', 'n_embd', 'd_model') === undefined && typeof o.text_config === 'object' && o.text_config) {
     notes.push(`This is a ${type} model: analysing its language model (text_config). Vision / audio towers are not counted.`);
-    o = { ...(o.text_config as J), torch_dtype: (o.text_config as J).torch_dtype ?? o.torch_dtype };
+    o = { ...(o.text_config as J), torch_dtype: (o.text_config as J).torch_dtype ?? (o.text_config as J).dtype ?? o.torch_dtype ?? o.dtype };
   }
   const d = n(o, 'hidden_size', 'n_embd', 'd_model');
   const layers = n(o, 'num_hidden_layers', 'n_layer', 'num_layers');
@@ -65,18 +70,18 @@ export function parseHfConfig(text: string): Parsed {
   const missing = [!d && 'hidden_size', !layers && 'num_hidden_layers', !heads && 'num_attention_heads', !vocab && 'vocab_size'].filter(Boolean);
   if (missing.length) return { error: `Can’t analyse this config: missing ${missing.join(', ')}. Decoder-only LLM and Whisper configs are supported.` };
 
-  const kvHeads = n(o, 'num_key_value_heads', 'num_kv_heads') ?? heads!;
+  const kvHeads = n(o, 'num_key_value_heads', 'num_kv_heads') ?? (o.multi_query === true ? 1 : heads!);
   const headDim = n(o, 'head_dim') ?? Math.round(d! / heads!);
   const experts = n(o, 'num_local_experts', 'num_experts', 'n_routed_experts') ?? 1;
   const topK = n(o, 'num_experts_per_tok', 'moe_top_k') ?? 1;
   const ffnDim = (experts > 1 ? n(o, 'moe_intermediate_size') : undefined) ?? n(o, 'intermediate_size', 'n_inner', 'ffn_dim') ?? 4 * d!;
   // SwiGLU-style (gated) MLPs use SiLU; Gemma's is gated GELU. Plain GELU / ReLU MLPs (GPT-2, Pythia, Falcon, StarCoder) are not gated.
-  const act = String(o.hidden_act ?? o.hidden_activation ?? o.activation_function ?? 'silu');
-  const gated = !LEARNED_POS.has(type) && (type.startsWith('gemma') || /silu|swish|swiglu/.test(act));
+  const actRaw = o.hidden_act ?? o.hidden_activation ?? o.activation_function ?? o.activation;
   const learned = LEARNED_POS.has(type);
+  const gated = !learned && (type.startsWith('gemma') || (actRaw === undefined ? GATED_BY_TYPE.test(type) : /silu|swish|swiglu/.test(String(actRaw))));
   if (n(o, 'n_shared_experts', 'shared_expert_intermediate_size')) notes.push('Shared experts are not modelled separately (counted as routed experts).');
   if (n(o, 'kv_lora_rank', 'q_lora_rank')) notes.push('Multi-head latent attention (kv_lora_rank) is modelled as standard GQA — KV cache will be overstated.');
-  if (o.sliding_window) notes.push(`Sliding-window attention (${o.sliding_window}) is not modelled: KV cache shown for full context.`);
+  if (o.sliding_window && o.use_sliding_window !== false) notes.push(`Sliding-window attention (${o.sliding_window}) is not modelled: KV cache shown for full context.`);
   if (o.quantization_config) notes.push('Quantized checkpoint: weight bytes from torch_dtype, not the quantization scheme.');
 
   return {
@@ -94,14 +99,14 @@ export function parseHfConfig(text: string): Parsed {
       ffnDim,
       experts,
       topK: Math.min(topK, experts),
-      norm: learned ? 'layernorm' : 'rmsnorm',
+      norm: LAYERNORM.has(type) ? 'layernorm' : 'rmsnorm',
       placement: 'pre',
       qkNorm: type === 'qwen3' || type === 'olmo2',
       pos: learned ? 'learned' : 'rope',
       ctx: n(o, 'max_position_embeddings', 'n_positions', 'seq_length') ?? 4096,
-      tied: o.tie_word_embeddings === true || (o.tie_word_embeddings === undefined && (learned || type.startsWith('gemma'))),
-      bias: o.attention_bias === true || BIAS_BY_TYPE.has(type) || learned,
-      bytes: bytesOf(o.torch_dtype),
+      tied: o.tie_word_embeddings === true || (o.tie_word_embeddings === undefined && (TIED_BY_DEFAULT.has(type) || type.startsWith('gemma'))),
+      bias: o.attention_bias === true || o.bias === true || BIAS_BY_TYPE.has(type),
+      bytes: bytesOf(o.torch_dtype ?? o.dtype),
     },
   };
 }

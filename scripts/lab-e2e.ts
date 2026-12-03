@@ -42,6 +42,12 @@ const check = (name: string, ok: boolean, info = '') => {
   await field('KV heads').fill('7');
   check('invalid design shows what to fix', await page.getByRole('alert').filter({ hasText: 'Fix these' }).isVisible());
   await field('KV heads').fill('8');
+  // an edited preset reads as modified, and picking the preset again resets it
+  await field('Layers').fill('40');
+  const start = field('Start from');
+  check('edited preset shows as modified', (await start.evaluate((e: HTMLSelectElement) => e.selectedOptions[0]?.textContent ?? '')).includes('modified'));
+  await start.selectOption('llama8b');
+  check('re-picking the preset resets the design', (await field('Layers').inputValue()) === '32');
   // save
   await page.getByRole('radio', { name: /Text → speech/ }).click();
   await page.getByLabel('Design name').fill('Fast voice');

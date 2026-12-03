@@ -6,7 +6,7 @@ import { appendStageVariant, blankVariant, draftRefs, sanitizeTemplates, importT
 import type { Category } from './engine/types';
 
 /** Where a template variant is edited. */
-export const editorHref = (tid: string, vid: string) => `/templates/${tid}?v=${vid}`;
+export const editorHref = (tid: string, vid: string) => `/templates/${encodeURIComponent(tid)}?v=${encodeURIComponent(vid)}`;
 
 export type VariantDraft = Pick<TemplateVariant, 'nodes' | 'edges' | 'annotations'>;
 

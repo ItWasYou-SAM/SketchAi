@@ -55,7 +55,7 @@ export function Connect() {
   const l = pick(ch.llm, llmKey);
   const t = pick(ch.tts, ttsKey);
   const fellBack = [a.key !== asrKey && 'speech-to-text', l.key !== llmKey && 'language model', t.key !== ttsKey && 'text-to-speech'].filter(Boolean);
-  const problems = [...validate('asr', a.cfg), ...validate('llm', l.cfg), ...validate('tts', t.cfg)];
+  const problems = [...validate('asr', a.cfg).map((m) => `Speech → text: ${m}`), ...validate('llm', l.cfg).map((m) => `Language model: ${m}`), ...validate('tts', t.cfg).map((m) => `Text → speech: ${m}`)];
   const r = problems.length ? null : runVoicePipeline({ asr: a.cfg, llm: l.cfg, tts: t.cfg, gpu, utteranceS: utterance, promptTokens: prompt, thinkingTokens: thinking, firstSentenceTokens: sentence });
   const max = r ? Math.max(1, r.firstAudioMs) : 1;
 

@@ -51,7 +51,7 @@ export function ModelDesigner({ design, setDesign }: { design: Design; setDesign
           <h3>Build it</h3>
           <Field label="Start from">
             <select
-              value={presets.find((p) => p.d.source === design.source)?.key ?? ''}
+              value={presets.find((p) => p.d.source === design.source && JSON.stringify(p.d.cfg) === JSON.stringify(design.cfg))?.key ?? ''}
               onChange={(e) => {
                 const p = presets.find((x) => x.key === e.target.value);
                 if (p) setDesign(p.d);
@@ -201,7 +201,7 @@ function AsrReportView({ cfg }: { cfg: AsrConfig }) {
     <div className="arch-report">
       <div className="kpis">
         <Kpi label="Parameters" prov="formula" value={paramsFmt(r.total)} sub={preset ? `published: ${preset.published} ✓` : `${paramsFmt(r.encoder)} encoder · ${paramsFmt(r.decoder)} decoder`} />
-        <Kpi label="Encoder / 30 s window" prov="formula" value={gflopFmt(r.encFlopsPerWindow)} sub="one parallel pass per window" />
+        <Kpi label={`Encoder / ${r.secondsPerWindow.toFixed(0)} s window`} prov="formula" value={gflopFmt(r.encFlopsPerWindow)} sub="one parallel pass per window" />
         <Kpi label={cfg.decLayers ? 'Decoder / text token' : 'CTC head / frame'} prov="formula" value={gflopFmt(r.decFlopsPerToken)} sub={cfg.decLayers ? 'incl. cross-attention to the audio' : 'labels every frame in parallel'} />
         <Kpi label="Weights" prov="formula" value={bytesFmt(r.weightsBytes)} />
       </div>
@@ -313,10 +313,11 @@ function LlmRunView({ cfg, gpu, nGpu, w, a }: { cfg: ArchConfig; gpu: string; nG
 
 function AsrRunView({ cfg, gpu, seconds, a }: { cfg: AsrConfig; gpu: string; seconds: number; a: PerfAssumptions }) {
   const r = runAsr(cfg, gpu, { audioSeconds: seconds, tokensPerSecond: 3.3 }, a);
+  const win = analyzeAsr(cfg).secondsPerWindow;
   return (
     <div className="kpis">
       <Kpi label="Fits in memory" prov="formula" tone={r.fits ? undefined : 'bad'} value={r.fits ? 'Yes' : 'No'} sub={`${r.memGB.toFixed(2)} GB of weights`} />
-      <Kpi label="Encode" prov="estimate" value={msFmt(r.encodeMs)} sub={`${Math.ceil(seconds / 30)} × 30 s window`} />
+      <Kpi label="Encode" prov="estimate" value={msFmt(r.encodeMs)} sub={`${Math.ceil(seconds / win)} × ${win.toFixed(0)} s window`} />
       <Kpi label={cfg.decLayers ? 'Decode transcript' : 'CTC labelling'} prov="estimate" value={msFmt(r.decodeMs)} sub={cfg.decLayers ? `≈ ${Math.round(seconds * 3.3)} tokens` : 'parallel'} />
       <Kpi label="Real-time factor" prov="estimate" value={r.rtf.toFixed(3)} sub={`${(1 / r.rtf).toFixed(0)}× faster than real time`} tone={r.rtf > 1 ? 'bad' : undefined} />
     </div>

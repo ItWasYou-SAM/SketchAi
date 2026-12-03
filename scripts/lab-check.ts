@@ -90,6 +90,14 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('plain-GELU model (Pythia 1.4B) is not treated as gated → 1.41B', 'kind' in pythia && pythia.kind === 'llm' && pythia.cfg.ffnType === 'gelu' && near(analyze(pythia.cfg).total, 1.414e9, 0.01), 'kind' in pythia ? `${pythia.kind} ${'cfg' in pythia ? JSON.stringify(pythia.cfg).slice(0, 80) : ''}` : pythia.error);
   const gemma = H.parseHfConfig(JSON.stringify({ model_type: 'gemma2', hidden_activation: 'gelu_pytorch_tanh', hidden_size: 2304, intermediate_size: 9216, num_attention_heads: 8, num_key_value_heads: 4, head_dim: 256, num_hidden_layers: 26, vocab_size: 256000 }));
   check('Gemma (gated GELU) stays gated', 'kind' in gemma && gemma.kind === 'llm' && gemma.cfg.ffnType === 'swiglu');
+  const falcon = H.parseHfConfig(JSON.stringify({ model_type: 'falcon', hidden_size: 4544, num_attention_heads: 71, num_hidden_layers: 32, multi_query: true, parallel_attn: true, bias: false, alibi: false, vocab_size: 65024, torch_dtype: 'bfloat16' }));
+  check('Falcon 7B: multi-query (1 KV head), plain GELU, ≈6.92B', 'kind' in falcon && falcon.kind === 'llm' && falcon.cfg.kvHeads === 1 && falcon.cfg.ffnType === 'gelu' && near(analyze(falcon.cfg).total, 6.92e9, 0.01), 'kind' in falcon && falcon.kind === 'llm' ? `${falcon.cfg.kvHeads} ${falcon.cfg.ffnType} ${M(analyze(falcon.cfg).total)}` : '');
+  const star = H.parseHfConfig(JSON.stringify({ model_type: 'gpt_bigcode', n_embd: 6144, n_layer: 40, n_head: 48, n_inner: 24576, n_positions: 8192, vocab_size: 49152, multi_query: true, activation_function: 'gelu_pytorch_tanh' }));
+  check('StarCoder: multi-query, learned positions, LayerNorm, ≈15.5B', 'kind' in star && star.kind === 'llm' && star.cfg.kvHeads === 1 && star.cfg.pos === 'learned' && star.cfg.norm === 'layernorm' && star.cfg.ffnType === 'gelu' && near(analyze(star.cfg).total, 15.5e9, 0.02), 'kind' in star && star.kind === 'llm' ? `${star.cfg.kvHeads} ${star.cfg.pos} ${M(analyze(star.cfg).total)}` : '');
+  const newDtype = H.parseHfConfig(JSON.stringify({ ...JSON.parse(llama), torch_dtype: undefined, dtype: 'float32' }));
+  check('newer configs: `dtype` sets bytes per weight', 'kind' in newDtype && newDtype.kind === 'llm' && newDtype.cfg.bytes === 4);
+  const qwen = H.parseHfConfig(JSON.stringify({ ...JSON.parse(llama), model_type: 'qwen2', sliding_window: 131072, use_sliding_window: false }));
+  check('no sliding-window warning when use_sliding_window is false', 'kind' in qwen && !qwen.notes.some((x) => /sliding/i.test(x)));
   const bart = H.parseHfConfig(JSON.stringify({ model_type: 'bart', is_encoder_decoder: true, d_model: 768, encoder_layers: 6, decoder_layers: 6, encoder_attention_heads: 12, decoder_attention_heads: 12, encoder_ffn_dim: 3072, num_hidden_layers: 6, vocab_size: 50265 }));
   check('text encoder-decoder (BART) → clear “not supported”, not a speech model', 'error' in bart && /encoder-decoder/i.test(bart.error), JSON.stringify(bart).slice(0, 120));
 }
@@ -121,6 +129,17 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   const tot = (id: string) => analyze(ARCH_PRESETS.find((x) => x.id === id)?.cfg ?? ARCH_PRESETS[0].cfg).total;
   check('Llama 3.2 1B preset = 1.24B', !!ARCH_PRESETS.find((x) => x.id === 'llama32-1b') && near(tot('llama32-1b'), 1.236e9, 0.005), M(tot('llama32-1b')));
   check('Qwen2.5 0.5B preset = 0.49B', !!ARCH_PRESETS.find((x) => x.id === 'qwen05b') && near(tot('qwen05b'), 0.494e9, 0.01), M(tot('qwen05b')));
+}
+
+// ---------------------------------------------------------------- review fixes: perf
+{
+  const P = await import('../src/lab/perf');
+  const { ARCH_PRESETS } = await import('../src/lab/analytic');
+  const cfg = ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg;
+  const one = P.runLlm(cfg, 'h100', 1, { promptTokens: 1000, outputTokens: 1, thinkingTokens: 0, batch: 1 });
+  check('one output token: the first token is not decoded twice', Math.abs(one.totalMs - one.ttftMs) < 1e-9, `${one.totalMs} vs ${one.ttftMs}`);
+  const th = P.runLlm(cfg, 'h100', 1, { promptTokens: 1000, outputTokens: 1, thinkingTokens: 1, batch: 1 });
+  check('first thinking token comes with the first-token time', Math.abs(th.thinkMs) < 1e-9 && th.answerMs > 0);
 }
 
 console.log(failed ? `\n${failed} LAB CHECK(S) FAILED` : '\nALL LAB CHECKS PASS');

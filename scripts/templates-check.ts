@@ -215,6 +215,15 @@ export function pack(d: Design, name = 'part', type?: string): SavedComponent {
   check('import: variant without nodes/edges arrays is skipped', ne.added.length === 0 && ne.skipped.length >= 1, JSON.stringify(ne));
   const garbage = M.importTemplates(JSON.stringify({ version: 1, templates: [null, 5, 'x'] }), []);
   check('import: junk entries do not throw', garbage.added.length === 0 && garbage.skipped.length === 3);
+  // unsafe ids (':' '/' '?' '#' or empty) are replaced, and references to them follow
+  const inner = T('a:b', [v('x/1', [{ id: 'ch', type: 'chunker' }])]);
+  const outer = T('c?d', [v('v1', [{ id: 'nest', type: 'tpl:a:b:x/1' }])]);
+  const unsafe = M.importTemplates(JSON.stringify({ version: 1, templates: [inner, outer] }), []);
+  const safe = /^[A-Za-z0-9_-]+$/;
+  const ni = unsafe.added.find((t) => t.name === 'a:b');
+  const no = unsafe.added.find((t) => t.name === 'c?d');
+  check('import: unsafe template and variant ids are replaced', unsafe.added.length === 2 && unsafe.added.every((t) => safe.test(t.id) && t.variants.every((x) => safe.test(x.id))), JSON.stringify(unsafe).slice(0, 300));
+  check('import: references to replaced ids are remapped', !!ni && !!no && no.variants[0].nodes.some((n) => n.type === M.variantType(ni.id, ni.variants[0].id)));
 }
 
 // ---------------------------------------------------------------- Task 3: store

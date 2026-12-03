@@ -45,8 +45,11 @@ export function runLlm(cfg: ArchConfig, gpuId: string, nGpu: number, w: { prompt
   const avgThinkCtx = w.promptTokens + w.thinkingTokens / 2;
   const avgAnswerCtx = w.promptTokens + w.thinkingTokens + w.outputTokens / 2;
   const ttftMs = (prefillFlops / H.flops + step(w.promptTokens)) * 1000;
-  const thinkMs = w.thinkingTokens * step(avgThinkCtx) * 1000;
-  const answerMs = w.outputTokens * step(avgAnswerCtx) * 1000;
+  // ttft already includes the step that produces the first token (a thinking token if there are any)
+  const thinkSteps = Math.max(0, w.thinkingTokens - 1);
+  const answerSteps = w.thinkingTokens > 0 ? w.outputTokens : Math.max(0, w.outputTokens - 1);
+  const thinkMs = thinkSteps * step(avgThinkCtx) * 1000;
+  const answerMs = answerSteps * step(avgAnswerCtx) * 1000;
   const free = H.mem - r.weightsBytes;
   return {
     fits: memBytes <= H.mem,
