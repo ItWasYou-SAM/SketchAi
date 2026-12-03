@@ -78,6 +78,18 @@ The home page is your **template notebook**. Build any part, from one tuned retr
 
 Templates live in this browser (`localStorage`). Clearing a stage on the Learn path also saves your build as a variant of that stage's template.
 
+## 🧠 Model Lab — see, design, run and connect models
+
+Open **Model Lab** in the top bar. Five tabs:
+
+- **Atlas** — how each model family works and what makes it fast or slow: dense and mixture-of-experts LLMs, fast “System 1” vs reasoning “System 2” models, speech-to-text (Whisper-style encoder-decoder and CTC) and text-to-speech (codec language model + vocoder).
+- **Design & run** — build an LLM, ASR/STT or TTS model layer by layer. Parameters, FLOPs, weights and KV cache are exact arithmetic (checked against published sizes); latency, tokens/s and real-time factor come from a roofline model of the GPU you pick, with its efficiency assumptions editable and labelled. Save designs to reuse them.
+- **Connect** — chain speech → LLM → speech and see a latency waterfall from the moment the user stops talking to the first word of the reply, including the cost of thinking tokens.
+- **Analyse** — paste any Hugging Face `config.json` (Llama, Mistral, Qwen, Mixtral, Gemma, Phi, Whisper…) or pick a published model, and see its size and how it runs on every GPU. What the arithmetic can't model (sliding windows, latent attention, quantization schemes) is listed, not hidden.
+- **Train** — a tiny transformer block trained live in your browser.
+
+Nothing is downloaded: models are “run” as arithmetic and a performance model, not by loading weights.
+
 ## 🗺️ The path (Learn)
 
 ```mermaid
