@@ -172,5 +172,37 @@ export function pack(d: Design, name = 'part'): SavedComponent {
   check('import skips unknown parts', bad.added.length === 0 && bad.skipped.length === 1, JSON.stringify(bad));
 }
 
+// ---------------------------------------------------------------- Task 3: store
+{
+  const { useTemplates } = await import('../src/templates');
+  const S = () => useTemplates.getState();
+  const t = S().create({ name: 'My Retriever', kind: 'component', category: 'Retrieval' });
+  const v1 = t.variants[0];
+  let err = '';
+  try {
+    S().saveVariant(t.id, v1.id, { nodes: v1.nodes, edges: [], metrics: [] });
+  } catch (e) {
+    err = (e as Error).message;
+  }
+  check('store: saving an unwired component explains why', err === 'Connect In to your first part.', err);
+  const wired = { nodes: [...v1.nodes, { id: 'ch', type: 'chunker', params: {}, x: 300, y: 0 }], edges: [{ id: 'a', source: 'in', target: 'ch', sourceHandle: 'out' }, { id: 'b', source: 'ch', target: 'out', sourceHandle: 'out' }], metrics: [{ label: 'p99', value: '1 ms' }] };
+  S().saveVariant(t.id, v1.id, wired);
+  const v2 = S().addVariant(t.id, S().templates[0].variants[0], 'copy')!;
+  check('store: variants register as engine types', !!REGISTRY[`tpl:${t.id}:${v1.id}`] && !!REGISTRY[`tpl:${t.id}:${v2.id}`]);
+  err = '';
+  try {
+    S().saveVariant(t.id, v2.id, { ...wired, nodes: [...wired.nodes, { id: 'me', type: `tpl:${t.id}:${v1.id}`, params: {}, x: 0, y: 0 }] });
+  } catch (e) {
+    err = (e as Error).message;
+  }
+  check('store: refuses a template that contains itself', err === 'A template cannot contain itself.', err);
+  S().removeVariant(t.id, v1.id);
+  S().removeVariant(t.id, v2.id);
+  const left = S().templates.find((x) => x.id === t.id)!;
+  check('store: keeps the last variant and moves the default', left.variants.length === 1 && left.defaultVariant === v2.id);
+  S().remove(t.id);
+  check('store: delete unregisters', !REGISTRY[`tpl:${t.id}:${v2.id}`] && S().templates.length === 0);
+}
+
 console.log(failed ? `\n${failed} TEMPLATE CHECK(S) FAILED` : '\nALL TEMPLATE CHECKS PASS');
 process.exit(failed ? 1 : 0);
