@@ -1,4 +1,5 @@
 import { selfHostedFixedCost } from './components/models';
+import { flattenNodes } from './composite';
 import { generateInsights } from './insights';
 import { readinessOf } from './readiness';
 import { REGISTRY } from './registry';
@@ -382,7 +383,7 @@ export function simulate(design: Design, seed = 42): RunResult {
   // cost
   const variable = reqs.reduce((a, r) => a + r.costUsd, 0);
   let fixedPerHr = 0;
-  for (const n of design.nodes) if (n.type === 'self-llm') fixedPerHr += selfHostedFixedCost(n).perHr;
+  for (const n of flattenNodes(design.nodes)) if (n.type === 'self-llm') fixedPerHr += selfHostedFixedCost(n).perHr;
   const fixedOverWindow = (fixedPerHr * windowS) / 3600;
   const costPer1k = ((variable + fixedOverWindow) / N) * 1000;
   const offeredRps = N / windowS;
@@ -416,7 +417,7 @@ export function simulate(design: Design, seed = 42): RunResult {
   for (const [id, s] of rolled) {
     let cost = s.costUsd;
     const n = byId.get(id);
-    if (n?.type === 'self-llm') cost += (selfHostedFixedCost(n).perHr * windowS) / 3600;
+    if (n) for (const x of flattenNodes([n])) if (x.type === 'self-llm') cost += (selfHostedFixedCost(x).perHr * windowS) / 3600;
     nodeStats[id] = { ...(s as NodeStats), costUsd: cost, avgMs: s.visits ? s.ms / s.visits : 0, costShare: totalCost > 0 ? cost / totalCost : 0 };
   }
 

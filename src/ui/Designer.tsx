@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveSim } from '../engine/live';
 import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useHydrateProgress, useProgress } from '../progress';
-import { toDesign, useStore, type Mode } from '../store';
+import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
+import { useTemplates } from '../templates';
+import { VariantBar } from './VariantBar';
 import { StagePanel } from './StagePanel';
 import { FlowEdge } from './FlowEdge';
 import { Hud, RightActions } from './Hud';
@@ -81,7 +83,7 @@ function Canvas() {
   const paletteOpen = useStore((s) => s.paletteOpen);
   const mode = useStore((s) => s.mode);
   useEffect(() => {
-    const fit = () => fitView({ padding: { top: '120px', bottom: '70px', left: paletteOpen ? '320px' : '40px', right: mode === 'stage' ? '400px' : '60px' }, duration: 450, maxZoom: 1 });
+    const fit = () => fitView({ padding: { top: '120px', bottom: '70px', left: paletteOpen ? '320px' : '40px', right: mode !== 'sandbox' ? '400px' : '60px' }, duration: 450, maxZoom: 1 });
     const t = window.setTimeout(fit, 80);
     let r = 0;
     const onResize = () => {
@@ -189,17 +191,41 @@ function Toast() {
   );
 }
 
-/** Load the requested stage (or the sandbox) once progress is hydrated, and autosave stage drafts. */
-function useMode(mode: Mode, stageId?: string) {
+/** Load the requested stage, template variant (or the sandbox) once progress is hydrated, and autosave drafts. */
+function useMode(mode: Mode, stageId?: string, variant?: { tid: string; vid: string }) {
   const hydrated = useHydrateProgress();
   const [ready, setReady] = useState(false);
+  const tid = variant?.tid;
+  const vid = variant?.vid;
   useEffect(() => {
     if (!hydrated) return;
     const s = useStore.getState();
     if (mode === 'stage' && stageId) s.loadStage(stageId);
+    else if (mode === 'template' && tid && vid) s.loadVariant(tid, vid);
     else if (s.mode !== 'sandbox') s.loadTemplate('rag');
     setReady(true);
-  }, [hydrated, mode, stageId]);
+  }, [hydrated, mode, stageId, tid, vid]);
+  useEffect(() => {
+    if (mode !== 'template' || !tid || !vid || !ready) return;
+    // a draft exists only while the canvas differs from the saved variant
+    let t = 0;
+    const unsub = useStore.subscribe((s, prev) => {
+      if (s.nodes === prev.nodes && s.edges === prev.edges) return;
+      clearTimeout(t);
+      t = window.setTimeout(() => {
+        const st = useStore.getState();
+        if (st.editing?.tid !== tid || st.editing.vid !== vid) return;
+        const now = canvasToVariant(st.nodes.map((n) => ({ ...n, selected: false })), st.edges);
+        const saved = fromVariant(tid, vid, true);
+        if (!saved) return;
+        useTemplates.getState().setDraft(tid, vid, JSON.stringify(now) === JSON.stringify(canvasToVariant(saved.nodes, saved.edges)) ? null : now);
+      }, 400);
+    });
+    return () => {
+      unsub();
+      clearTimeout(t);
+    };
+  }, [mode, tid, vid, ready]);
   useEffect(() => {
     if (mode !== 'stage' || !stageId || !ready) return;
     let t = 0;
@@ -219,8 +245,8 @@ function useMode(mode: Mode, stageId?: string) {
   return ready;
 }
 
-export function Designer({ mode = 'sandbox', stageId }: { mode?: Mode; stageId?: string }) {
-  const ready = useMode(mode, stageId);
+export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; stageId?: string; variant?: { tid: string; vid: string } }) {
+  const ready = useMode(mode, stageId, variant);
   if (!ready) return <div className="loading-screen">Sharpening pencils…</div>;
   return <DesignerInner mode={mode} />;
 }
@@ -251,7 +277,7 @@ function DesignerInner({ mode }: { mode: Mode }) {
         </div>
         <Hints />
         <Library />
-        {mode === 'stage' ? <StagePanel /> : <Tour />}
+        {mode === 'stage' ? <StagePanel /> : mode === 'template' ? <VariantBar /> : <Tour />}
         <Inspector />
         <StatusBar />
         <Results />

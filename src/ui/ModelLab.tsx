@@ -1,31 +1,22 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { analyze, ARCH_PRESETS, type ArchConfig } from '../lab/analytic';
 import type { ExpAct, ExpConfig, ExpNorm, ExpPlacement } from '../lab/nn';
 import type { WorkerOut } from '../lab/worker';
 import { HBars } from './Charts';
 import { fmtNum } from './format';
 import { ProvBadge } from './Inspector';
+import { Analyse } from './lab/Analyse';
+import { Atlas } from './lab/Atlas';
+import { Connect } from './lab/Connect';
+import { ModelDesigner } from './lab/ModelDesigner';
+import { bytesFmt, paramsFmt, type Design } from './lab/fmt';
+import { Field } from './lab/shared';
 import { LineChart, SERIES } from './LineChart';
 import { PageBar } from './TopBar';
 
-const bytesFmt = (b: number) => (b >= 1e12 ? `${(b / 1e12).toFixed(2)} TB` : b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e3).toFixed(1)} KB`);
-const paramsFmt = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : fmtNum(n));
-
-// ===================================================================== architecture calculator
-function Field({ label, children, prov }: { label: string; children: React.ReactNode; prov?: 'formula' | 'doc' }) {
-  return (
-    <label className="param">
-      <div className="param-top">
-        <span className="param-label">{label}</span>
-        <ProvBadge p={prov} />
-      </div>
-      {children}
-    </label>
-  );
-}
-
-function ArchBuilder({ cfg, set }: { cfg: ArchConfig; set: (c: ArchConfig) => void }) {
+// ===================================================================== LLM block builder
+export function ArchBuilder({ cfg, set }: { cfg: ArchConfig; set: (c: ArchConfig) => void }) {
   const num = (k: keyof ArchConfig, min = 1) => (
     <input type="number" value={cfg[k] as number} min={min} onChange={(e) => set({ ...cfg, [k]: Math.max(min, Number(e.target.value) || min) })} />
   );
@@ -82,7 +73,7 @@ function ArchBuilder({ cfg, set }: { cfg: ArchConfig; set: (c: ArchConfig) => vo
   );
 }
 
-function BlockDiagram({ cfg }: { cfg: ArchConfig }) {
+export function BlockDiagram({ cfg }: { cfg: ArchConfig }) {
   const nm = cfg.norm === 'none' ? null : cfg.norm === 'rmsnorm' ? 'RMSNorm' : 'LayerNorm';
   const p = cfg.placement;
   const attn = cfg.kvHeads === cfg.heads ? 'MHA' : cfg.kvHeads === 1 ? 'MQA' : `GQA ${cfg.heads}q/${cfg.kvHeads}kv`;
@@ -149,7 +140,7 @@ function BlockDiagram({ cfg }: { cfg: ArchConfig }) {
   );
 }
 
-function ArchReportView({ cfg, presetId }: { cfg: ArchConfig; presetId: string }) {
+export function ArchReportView({ cfg, presetId }: { cfg: ArchConfig; presetId?: string }) {
   const r = analyze(cfg);
   const preset = ARCH_PRESETS.find((p) => p.id === presetId);
   const unchanged = preset && JSON.stringify(preset.cfg) === JSON.stringify(cfg);
@@ -221,7 +212,7 @@ interface RunState {
   msPerStep: number;
 }
 
-function Experiment() {
+export function Experiment() {
   const [picked, setPicked] = useState<string[]>(['pre-ln', 'post-ln', 'pre-rms', 'deepnorm', 'none']);
   const [depth, setDepth] = useState(24);
   const [lr, setLr] = useState(0.01);
@@ -388,45 +379,46 @@ function Experiment() {
   );
 }
 
+const TABS = [
+  { id: 'atlas', label: 'Atlas', blurb: 'How each kind of model is built and why' },
+  { id: 'design', label: 'Design & run', blurb: 'Build your own model, see its cost, run it on a GPU' },
+  { id: 'connect', label: 'Connect', blurb: 'Chain speech → LLM → speech and time the whole thing' },
+  { id: 'analyse', label: 'Analyse', blurb: 'Any model whose config is published' },
+  { id: 'train', label: 'Train (in browser)', blurb: 'A tiny transformer block, trained live' },
+] as const;
+type Tab = (typeof TABS)[number]['id'];
+
 export function ModelLab() {
-  const [presetId, setPresetId] = useState('llama8b');
-  const [cfg, setCfg] = useState<ArchConfig>(ARCH_PRESETS[1].cfg);
-  const preset = useMemo(() => ARCH_PRESETS.find((p) => p.id === presetId), [presetId]);
+  const [tab, setTab] = useState<Tab>('atlas');
+  const [design, setDesign] = useState<Design>({ kind: 'llm', cfg: ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg, source: 'Llama 3.1 8B' });
+  const open = (d: Design) => {
+    setDesign(d);
+    setTab('design');
+    window.scrollTo({ top: 0 });
+  };
   return (
     <div className="page">
-    <PageBar />
-    <div className="lab">
-      <div className="lab-top">
-        <aside className="panel lab-left">
-          <h3>Transformer block builder</h3>
-          <label className="param">
-            <span className="param-label">Start from</span>
-            <select
-              value={presetId}
-              onChange={(e) => {
-                setPresetId(e.target.value);
-                setCfg(ARCH_PRESETS.find((p) => p.id === e.target.value)!.cfg);
-              }}
-            >
-              {ARCH_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.published})
-                </option>
-              ))}
-            </select>
-          </label>
-          <ArchBuilder cfg={cfg} set={setCfg} />
-        </aside>
-        <div className="panel lab-diagram">
-          <h3>One block {preset && <span className="muted">· {preset.name}{JSON.stringify(preset.cfg) !== JSON.stringify(cfg) ? ' (modified)' : ''}</span>}</h3>
-          <BlockDiagram cfg={cfg} />
-        </div>
-        <div className="panel lab-report">
-          <ArchReportView cfg={cfg} presetId={presetId} />
+      <PageBar />
+      <div className="lab">
+        <header className="lab-head">
+          <h1>Model Lab</h1>
+          <p className="muted">Language models (fast “System 1” and reasoning “System 2”), speech-to-text and text-to-speech: see how they work, design your own, run them on real GPUs, and wire them together.</p>
+          <nav className="lab-tabs" role="tablist" aria-label="Model Lab sections">
+            {TABS.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} title={t.blurb}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </header>
+        <div role="tabpanel">
+          {tab === 'atlas' && <Atlas open={open} />}
+          {tab === 'design' && <ModelDesigner design={design} setDesign={setDesign} />}
+          {tab === 'connect' && <Connect />}
+          {tab === 'analyse' && <Analyse open={open} />}
+          {tab === 'train' && <Experiment />}
         </div>
       </div>
-      <Experiment />
-    </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // Streaming simulation: the same component models as the batch run, advanced continuously in
 // simulated time so overload, backlog, breaker trips and recovery unfold while you watch.
 import { selfHostedFixedCost } from './components/models';
+import { flattenNodes } from './composite';
 import { REGISTRY } from './registry';
 import { Rng, percentile } from './rng';
 import { TrafficGen, loadMultiplier, walk, type Design, type DesignEdge, type DesignNode } from './simulate';
@@ -263,7 +264,7 @@ export class LiveSim {
     const ttft = served.map((d) => d.ttft).sort((a, b) => a - b);
     const answered = served.filter((d) => d.correct !== null);
     let fixedPerHr = 0;
-    for (const n of this.design.nodes) if (n.type === 'self-llm') fixedPerHr += selfHostedFixedCost(n).perHr;
+    for (const n of flattenNodes(this.design.nodes)) if (n.type === 'self-llm') fixedPerHr += selfHostedFixedCost(n).perHr;
     const variable = done.reduce((a, d) => a + d.cost, 0);
     const offered = win.reduce((a, b) => a + b.arrivals, 0) / span;
     const system: SystemLive = {

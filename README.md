@@ -66,7 +66,31 @@ A six-stage path with real targets. Clear a stage, **save what you built**, and 
 
 ---
 
-## 🗺️ The path
+## 🧩 Templates — design anything, keep every variant
+
+The home page is your **template notebook**. Build any part, from one tuned retriever up to a whole AI system, on the live canvas and save it as a template:
+
+- **Components** sit between an **In** and an **Out** marker (In carries test traffic while you build). **Whole systems** run from user traffic to the response.
+- **Variants:** every template holds as many full designs as you like. *Duplicate* one, change anything (add a reranker, swap the vector DB), save. Each variant stores numbers from a seeded report (accuracy or retrieval miss, p99, $/1k requests, failing).
+- **Reuse:** your templates appear in the palette of the Sandbox and of other templates. Drop one in as a single part and **swap its variant right on the node**; the wiring stays. Templates nest to any depth; a template can never contain itself.
+- **Linked, not copied:** edit a variant and every design using it updates. To freeze a version, duplicate it.
+- **Portable:** export one template (with everything it uses) or all of them as JSON; import into another browser.
+
+Templates live in this browser (`localStorage`). Clearing a stage on the Learn path also saves your build as a variant of that stage's template.
+
+## 🧠 Model Lab — see, design, run and connect models
+
+Open **Model Lab** in the top bar. Five tabs:
+
+- **Atlas** — how each model family works and what makes it fast or slow: dense and mixture-of-experts LLMs, fast “System 1” vs reasoning “System 2” models, speech-to-text (Whisper-style encoder-decoder and CTC) and text-to-speech (codec language model + vocoder).
+- **Design & run** — build an LLM, ASR/STT or TTS model layer by layer. Parameters, FLOPs, weights and KV cache are exact arithmetic (checked against published sizes); latency, tokens/s and real-time factor come from a roofline model of the GPU you pick, with its efficiency assumptions editable and labelled. Save designs to reuse them.
+- **Connect** — chain speech → LLM → speech and see a latency waterfall from the moment the user stops talking to the first word of the reply, including the cost of thinking tokens.
+- **Analyse** — paste any Hugging Face `config.json` (Llama, Mistral, Qwen, Mixtral, Gemma, Phi, Whisper…) or pick a published model, and see its size and how it runs on every GPU. What the arithmetic can't model (sliding windows, latent attention, quantization schemes) is listed, not hidden.
+- **Train** — a tiny transformer block trained live in your browser.
+
+Nothing is downloaded: models are “run” as arithmetic and a performance model, not by loading weights.
+
+## 🗺️ The path (Learn)
 
 ```mermaid
 flowchart LR
@@ -168,7 +192,9 @@ npm run dev            # → http://localhost:3000
 
 | Command | What it does |
 |---|---|
-| `npm run check` | types + every stage passable + template smoke tests + gradient check |
+| `npm run check` | types + template checks + every stage passable + starter smoke tests + gradient check |
+| `npm run check:templates` | templates run like inline graphs, nest, swap, migrate and round-trip |
+| `npm run check:e2e` | drives the real UI (dev server on port 5318): build, vary, nest, swap, reload |
 | `npm run check:stages` | reference solution per stage, starter-fails check, ablation lessons |
 | `npm run check:families` | compares variants inside a family on identical traffic |
 | `npm run build` | production build (all routes prerendered) |
@@ -197,12 +223,13 @@ npm run video:cinematic     # capture → voice → edit  ⇒  media/deepseek-ha
 
 ```
 src/
-├── app/                 routes: / · /stage/[id] · /sandbox · /lab · /library
+├── app/                 routes: / (templates) · /templates/[id] · /sandbox · /learn · /stage/[id] · /lab · /library
 ├── engine/
 │   ├── catalog.ts       models, GPUs, prices, sources
 │   ├── serving.ts       self-hosted serving physics
 │   ├── components/      235 parts across 11 layers
-│   ├── composite.ts     saved components that run as a single node
+│   ├── composite.ts     saved sub-graphs that run as a single node
+│   ├── templateModel.ts templates & variants: registration, nesting, cycles, migration, import/export
 │   ├── curriculum.ts    the six stages, targets, reference builds
 │   ├── live.ts          streaming simulation for the canvas
 │   ├── simulate.ts      seeded Monte-Carlo for reports

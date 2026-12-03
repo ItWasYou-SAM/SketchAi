@@ -6,6 +6,7 @@ import { persist } from 'zustand/middleware';
 import { registerComposite, unregisterComposite, type SavedComponent } from './engine/composite';
 import { STAGES } from './engine/curriculum';
 import type { FlowNode } from './store';
+import { hydrateTemplates } from './templates';
 
 export interface StageResult {
   at: number;
@@ -72,7 +73,7 @@ export function useHydrateProgress() {
   const hydrated = useProgress((s) => s.hydrated);
   useEffect(() => {
     if (useProgress.getState().hydrated) return;
-    Promise.resolve(useProgress.persist.rehydrate()).then(() => {
+    Promise.resolve(useProgress.persist.rehydrate()).then(async () => {
       const saved = [...useProgress.getState().saved].sort((a, b) => a.createdAt - b.createdAt);
       for (const s of saved) {
         try {
@@ -81,6 +82,7 @@ export function useHydrateProgress() {
           /* ignore corrupt entries */
         }
       }
+      await hydrateTemplates(useProgress.getState().saved); // never throws: a template problem must not block the app
       useProgress.setState({ hydrated: true });
     });
   }, []);

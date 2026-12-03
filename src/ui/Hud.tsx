@@ -117,6 +117,14 @@ export function RightActions() {
       </div>
     );
   }
+  if (mode === 'template')
+    return (
+      <div className="float sketch-card right-actions">
+        <button className="btn btn-primary" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis">
+          <FileBarChart size={16} aria-hidden="true" /> {reporting ? 'Analyzing…' : 'Full report'}
+        </button>
+      </div>
+    );
   return (
     <div className="float sketch-card right-actions">
       <select value={templateId} onChange={(e) => loadTemplate(e.target.value)} title={tpl?.blurb} aria-label="Example design">

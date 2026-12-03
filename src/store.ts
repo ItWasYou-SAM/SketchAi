@@ -8,16 +8,21 @@ import { simulate, type Design } from './engine/simulate';
 import { IN_ID, OUT_ID, buildStageGraph } from './engine/stageDesign';
 import { useProgress } from './progress';
 import { TEMPLATES, Y_SCALE, materialize, type TourStep } from './engine/templates';
+import { variantType } from './engine/templateModel';
+import { useTemplates, type VariantDraft } from './templates';
+import { fmtMs, fmtPct, fmtUsd } from './ui/format';
 import type { Params, RunResult } from './engine/types';
 
 export type NodeData = { type: string; params: Params; label?: string; text?: string };
 export type FlowNode = Node<NodeData, 'component' | 'note'>;
 
-export type Mode = 'sandbox' | 'stage';
+export type Mode = 'sandbox' | 'stage' | 'template';
 
 interface State {
   mode: Mode;
   stageId: string | null;
+  /** The template variant on the canvas in template mode. */
+  editing: { tid: string; vid: string } | null;
   nodes: FlowNode[];
   edges: Edge[];
   selected: string | null;
@@ -53,6 +58,8 @@ interface State {
   select: (id: string | null) => void;
   loadTemplate: (id: string) => void;
   loadStage: (stageId: string, fresh?: boolean) => void;
+  /** Open a template variant (its unsaved draft if there is one, unless `fresh`). */
+  loadVariant: (tid: string, vid: string, fresh?: boolean) => void;
   setLoad: (rps: number) => void;
   setPlaying: (v: boolean) => void;
   setSpeed: (v: number) => void;
@@ -104,12 +111,48 @@ function fromStage(stageId: string, fresh = false) {
   return { nodes, edges, baselineRps: Number(stage.traffic.rps) };
 }
 
+/** Template variant (or its draft) → canvas nodes; In/Out boundary nodes cannot be deleted. */
+export function fromVariant(tid: string, vid: string, fresh = false) {
+  const ts = useTemplates.getState();
+  const v = ts.templates.find((t) => t.id === tid)?.variants.find((x) => x.id === vid);
+  if (!v) return null;
+  const src: VariantDraft = (!fresh && ts.drafts[variantType(tid, vid)]) || v;
+  const nodes: FlowNode[] = src.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...n.params }, label: n.label } }));
+  for (const [i, a] of (src.annotations ?? []).entries()) nodes.push({ id: `note-${i}`, type: 'note', position: { x: a.x, y: a.y }, data: { type: 'note', params: {}, text: a.text }, selectable: false, connectable: false });
+  const edges: Edge[] = src.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? REGISTRY[src.nodes.find((n) => n.id === e.source)?.type ?? '']?.outputs[0]?.id, type: 'flow' }));
+  const traffic = src.nodes.find((n) => REGISTRY[n.type]?.isSource);
+  return { nodes, edges, baselineRps: Number(traffic?.params.rps ?? REGISTRY.traffic.defaults.rps ?? 1) };
+}
+
+/** The canvas as a template variant: nodes, edges, notes. */
+export function canvasToVariant(nodes: FlowNode[], edges: Edge[]): VariantDraft {
+  return {
+    nodes: nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, label: n.data.label, x: n.position.x, y: n.position.y })),
+    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null })),
+    annotations: nodes.filter((n) => n.type === 'note').map((n) => ({ x: n.position.x, y: n.position.y, text: n.data.text ?? '' })),
+  };
+}
+
+/** Headline live numbers saved with a variant. */
+export function liveMetrics(snap: LiveSnapshot | null): { label: string; value: string }[] {
+  if (!snap) return [];
+  const s = snap.system;
+  const out = [
+    { label: 'p99', value: fmtMs(s.p99) },
+    { label: '$/hour', value: fmtUsd(s.spendPerHr) },
+    { label: 'failing', value: fmtPct(s.failing) },
+  ];
+  if (s.accuracy > 0) out.unshift({ label: 'accuracy', value: fmtPct(s.accuracy) });
+  return out;
+}
+
 const lock = (n: FlowNode): FlowNode => (n.id === IN_ID || n.id === OUT_ID ? { ...n, deletable: false } : n);
 
 export const useStore = create<State>((set, get) => ({
   ...fromTemplate('selfhost'),
   mode: 'sandbox',
   stageId: null,
+  editing: null,
   selected: null,
   templateId: 'selfhost',
   playing: true,
@@ -138,6 +181,11 @@ export const useStore = create<State>((set, get) => ({
     if (!def) return;
     if (get().mode === 'stage' && (def.isSource || def.isSink)) {
       set({ error: 'This stage already has its input and output.' });
+      return;
+    }
+    // templates: one input and one output each; a deleted response (system templates) can be put back
+    if (get().mode === 'template' && def.isSink && get().nodes.some((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSink)) {
+      set({ error: 'This template already has its output.' });
       return;
     }
     if (def.isSource && get().nodes.some((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource)) {
@@ -204,10 +252,15 @@ export const useStore = create<State>((set, get) => ({
   },
   updateParams: (id, patch) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, params: { ...n.data.params, ...patch } } } : n)) }),
   setLabel: (id, label) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label: label || undefined } } : n)) }),
-  remove: (id) => (get().mode === 'stage' && (id === IN_ID || id === OUT_ID) ? undefined : set({ nodes: get().nodes.filter((n) => n.id !== id), edges: get().edges.filter((e) => e.source !== id && e.target !== id), selected: null })),
+  remove: (id) => (get().mode !== 'sandbox' && (id === IN_ID || id === OUT_ID) ? undefined : set({ nodes: get().nodes.filter((n) => n.id !== id), edges: get().edges.filter((e) => e.source !== id && e.target !== id), selected: null })),
   select: (id) => set({ selected: id }),
-  loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
-  loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
+  loadVariant: (tid, vid, fresh) => {
+    const g = fromVariant(tid, vid, fresh);
+    if (!g) return set({ error: 'That template variant no longer exists.' });
+    set({ ...g, mode: 'template', stageId: null, editing: { tid, vid }, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true });
+  },
+  loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', editing: null, stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
+  loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', editing: null, stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
   setLoad: (rps) => {
     const src = get().nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
     if (src) get().updateParams(src.id, { rps: +rps.toPrecision(3) });

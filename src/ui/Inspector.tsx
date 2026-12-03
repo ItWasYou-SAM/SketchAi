@@ -1,9 +1,12 @@
 'use client';
+import Link from 'next/link';
 import type { Provenance } from '../engine/catalog';
 import { REGISTRY } from '../engine/registry';
 import { CATEGORY_COLOR, type ComponentDef, type ParamDef, type Params } from '../engine/types';
 import { X } from 'lucide-react';
 import { IN_ID, OUT_ID } from '../engine/stageDesign';
+import { parseVariantType as tplOf } from '../engine/templateModel';
+import { editorHref } from '../templates';
 import { useStore } from '../store';
 import { TypeIcon } from './icons';
 import { fmtMs, fmtNum, fmtUsd } from './format';
@@ -208,6 +211,12 @@ export function Inspector() {
             <ParamField key={p.key} def={p} value={node.data.params[p.key]} onChange={(v) => updateParams(node.id, { [p.key]: v })} />
           ))}
           {def.stageId && <p className="muted small">Saved components are frozen. To change one, rebuild it in its stage and save a new version.</p>}
+          {tplOf(def.type) && (
+            <p className="muted small">
+              Your template. Swap its variant on the node, or{' '}
+              <Link href={editorHref(tplOf(def.type)!.tid, tplOf(def.type)!.vid)}>open this variant</Link> to change it — every design using it updates.
+            </p>
+          )}
         </div>
       )}
       <details className="doc-details" open={def.params.length === 0}>
