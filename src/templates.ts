@@ -2,7 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { SavedComponent } from './engine/composite';
-import { appendStageVariant, blankVariant, importTemplates, migrateLegacy, newId, registerAll, toSaved, variantType, wouldCycle, type Template, type TemplateVariant } from './engine/templateModel';
+import { appendStageVariant, blankVariant, draftRefs, sanitizeTemplates, importTemplates, migrateLegacy, newId, registerAll, toSaved, variantType, wouldCycle, type Template, type TemplateVariant } from './engine/templateModel';
 import type { Category } from './engine/types';
 
 /** Where a template variant is edited. */
@@ -33,6 +33,7 @@ interface TemplatesState {
   addStageTemplate: (stageId: string, name: string, sc: SavedComponent) => void;
 }
 
+const KEY_NAME = 'aisd-templates-v1';
 const now = () => Date.now();
 const copyVariant = (v: TemplateVariant, name: string): TemplateVariant => ({ ...structuredClone(v), id: newId('v'), name, updatedAt: now() });
 
@@ -41,7 +42,7 @@ export const useTemplates = create<TemplatesState>()(
     (set, get) => {
       /** Every change re-registers the engine types, so designs using a template pick it up. */
       const commit = (templates: Template[], extra: Partial<TemplatesState> = {}) => {
-        const { broken } = registerAll(templates);
+        const { broken } = registerAll(templates, draftRefs(extra.drafts ?? get().drafts));
         set({ templates, broken, ...extra });
       };
       const patchT = (tid: string, f: (t: Template) => Template) => commit(get().templates.map((t) => (t.id === tid ? { ...f(t), updatedAt: now() } : t)));
@@ -121,7 +122,7 @@ export const useTemplates = create<TemplatesState>()(
       };
     },
     {
-      name: 'aisd-templates-v1',
+      name: KEY_NAME,
       skipHydration: true,
       partialize: (s) => ({ templates: s.templates, drafts: s.drafts, migrated: s.migrated }),
     },
@@ -129,15 +130,42 @@ export const useTemplates = create<TemplatesState>()(
 );
 
 /** Rehydrate templates, copy legacy stage saves in once, and register every variant with the engine. */
-export async function hydrateTemplates(legacy: SavedComponent[]) {
-  if (useTemplates.getState().hydrated) return;
+const KEY = KEY_NAME;
+
+/** Stored drafts that still look like canvases. */
+function cleanDrafts(raw: unknown): Record<string, VariantDraft> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  return Object.fromEntries(Object.entries(raw).filter(([k, d]) => k.startsWith('tpl:') && Array.isArray(d?.nodes) && Array.isArray(d?.edges))) as Record<string, VariantDraft>;
+}
+
+/** Read storage again (another tab saved) and re-register everything. */
+async function reload() {
   await Promise.resolve(useTemplates.persist.rehydrate());
   const s = useTemplates.getState();
-  let templates = s.templates;
-  if (!s.migrated) {
-    const mine = new Set(templates.map((t) => t.id));
-    templates = [...templates, ...migrateLegacy(legacy).filter((t) => !mine.has(t.id))];
+  const templates = sanitizeTemplates(s.templates);
+  const drafts = cleanDrafts(s.drafts);
+  const { broken } = registerAll(templates, draftRefs(drafts));
+  useTemplates.setState({ templates, drafts, broken });
+}
+
+/** Rehydrate templates, copy legacy stage saves in once, and register every variant with the engine. Never throws. */
+export async function hydrateTemplates(legacy: SavedComponent[]) {
+  if (useTemplates.getState().hydrated) return;
+  try {
+    await reload();
+    const s = useTemplates.getState();
+    if (!s.migrated) {
+      const mine = new Set(s.templates.map((t) => t.id));
+      const templates = [...s.templates, ...migrateLegacy(legacy).filter((t) => !mine.has(t.id))];
+      const { broken } = registerAll(templates, draftRefs(s.drafts));
+      useTemplates.setState({ templates, broken, migrated: true });
+    }
+  } catch (e) {
+    console.error('Could not load templates', e);
   }
-  const { broken } = registerAll(templates);
-  useTemplates.setState({ templates, broken, migrated: true, hydrated: true });
+  useTemplates.setState({ hydrated: true });
+  // another tab saved: pick it up, so a stale write from here cannot wipe it
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) reload().catch((err) => console.error('Could not sync templates', err));
+  });
 }

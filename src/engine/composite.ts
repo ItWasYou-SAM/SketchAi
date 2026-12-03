@@ -37,12 +37,13 @@ export function innerNodes(type: string): Flat[] | undefined {
   return graphs.get(type)?.nodes;
 }
 
-/** These nodes plus every nested composite's inner nodes (ids namespaced `<outer>/<inner>`), recursively. */
+/** These nodes plus every nested template's inner nodes (ids namespaced `<outer>/<inner>`), recursively. */
 export function flattenNodes(nodes: Flat[], depth = 0): Flat[] {
   const out: Flat[] = [];
   for (const n of nodes) {
     out.push(n);
-    const inner = depth < 32 ? innerNodes(n.type) : undefined;
+    // only templates roll nested parts up; Learn-path saves keep the accounting their stages were measured with
+    const inner = depth < 32 && n.type.startsWith('tpl:') ? innerNodes(n.type) : undefined;
     if (inner) out.push(...flattenNodes(inner.map((x) => ({ id: `${n.id}/${x.id}`, type: x.type, params: x.params })), depth + 1));
   }
   return out;

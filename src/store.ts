@@ -179,8 +179,13 @@ export const useStore = create<State>((set, get) => ({
   addComponent: (type, pos) => {
     const def = REGISTRY[type];
     if (!def) return;
-    if (get().mode !== 'sandbox' && (def.isSource || def.isSink)) {
-      set({ error: get().mode === 'stage' ? 'This stage already has its input and output.' : 'This template already has its input and output.' });
+    if (get().mode === 'stage' && (def.isSource || def.isSink)) {
+      set({ error: 'This stage already has its input and output.' });
+      return;
+    }
+    // templates: one input and one output each; a deleted response (system templates) can be put back
+    if (get().mode === 'template' && def.isSink && get().nodes.some((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSink)) {
+      set({ error: 'This template already has its output.' });
       return;
     }
     if (def.isSource && get().nodes.some((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource)) {

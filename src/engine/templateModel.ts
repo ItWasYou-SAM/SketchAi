@@ -6,7 +6,7 @@ import { STAGES } from './curriculum';
 import { COMPONENTS, FAMILIES, REGISTRY } from './registry';
 import { IN_ID, OUT_ID, stageTraffic } from './stageDesign';
 import { TEMPLATES, Y_SCALE, materialize } from './templates';
-import type { Category, ComponentDef, RunResult } from './types';
+import { LAYER_LABEL, type Category, type ComponentDef, type RunResult } from './types';
 
 export interface TemplateVariant {
   id: string;
@@ -130,6 +130,25 @@ function missingDef(type: string, t: Template, v: TemplateVariant, why: string):
   };
 }
 
+/** Stand-in for a template variant that no longer exists, so canvases and drafts that use it still render. */
+function ghostDef(type: string): ComponentDef {
+  return {
+    type,
+    name: 'Missing part (deleted template)',
+    category: 'Saved',
+    glyph: '?',
+    blurb: 'The template variant this part pointed to was deleted. Remove this part or replace it.',
+    model: 'Every request that reaches it fails with "missing part".',
+    failureModes: ['The template it refers to no longer exists'],
+    sources: [],
+    inputs: true,
+    outputs: [{ id: 'out' }],
+    params: [],
+    defaults: {},
+    process: () => ({ kind: 'error', reason: 'missing part', retryable: false }),
+  };
+}
+
 function putDef(def: ComponentDef) {
   REGISTRY[def.type] = def;
   const i = COMPONENTS.findIndex((c) => c.type === def.type);
@@ -137,8 +156,12 @@ function putDef(def: ComponentDef) {
   else COMPONENTS.push(def);
 }
 
-/** Replace every registered template variant with `all`, dependencies first. */
-export function registerAll(all: Template[]): { broken: string[] } {
+/**
+ * Replace every registered template variant with `all`, dependencies first. Types that were registered
+ * before, or that `alsoReferenced` (e.g. unsaved drafts) mention, but no longer exist get a placeholder.
+ */
+export function registerAll(all: Template[], alsoReferenced: string[] = []): { broken: string[] } {
+  const known = new Set([...registered, ...alsoReferenced.filter((t) => parseVariantType(t))]);
   for (const type of registered) {
     unregisterComposite('', type);
     const p = parseVariantType(type);
@@ -181,6 +204,12 @@ export function registerAll(all: Template[]): { broken: string[] } {
 
   for (const t of all) FAMILIES[templateFamily(t.id)] = { name: t.name, blurb: t.description ?? `Your ${t.kind === 'system' ? 'system' : 'component'} template with ${t.variants.length} variant${t.variants.length === 1 ? '' : 's'}.` };
   for (const type of byType.keys()) visit(type);
+  for (const { v } of byType.values()) for (const n of v.nodes) if (parseVariantType(n.type)) known.add(n.type);
+  for (const type of known)
+    if (!byType.has(type)) {
+      putDef(ghostDef(type));
+      registered.add(type);
+    }
   return { broken };
 }
 
@@ -274,17 +303,78 @@ export function exportTemplates(all: Template[], ids?: string[]): string {
   return JSON.stringify({ version: 1, templates: all.filter((t) => keep.has(t.id)) }, null, 2);
 }
 
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const str = (x: unknown, d: string) => (typeof x === 'string' && x ? x : d);
+
+/** Check the shape of one imported template; fill optional fields. Returns a reason when it cannot be used. */
+function cleanTemplate(raw: unknown, i: number, skipped: string[]): Template | null {
+  if (!isObj(raw) || typeof raw.id !== 'string' || !Array.isArray(raw.variants)) {
+    skipped.push(`Entry ${i + 1}: not a template (needs an id and a list of variants)`);
+    return null;
+  }
+  const name = str(raw.name, 'Imported template');
+  const variants: TemplateVariant[] = [];
+  for (const [j, v] of raw.variants.entries()) {
+    const ok = isObj(v) && typeof v.id === 'string' && Array.isArray(v.nodes) && Array.isArray(v.edges) && v.nodes.every((n) => isObj(n) && typeof n.id === 'string' && typeof n.type === 'string') && v.edges.every((e) => isObj(e) && typeof e.source === 'string' && typeof e.target === 'string');
+    if (!ok) {
+      skipped.push(`${name} · variant ${j + 1}: missing or malformed nodes / edges`);
+      continue;
+    }
+    variants.push({
+      id: v.id as string,
+      name: str(v.name, `v${j + 1}`),
+      notes: typeof v.notes === 'string' ? v.notes : undefined,
+      nodes: (v.nodes as Record<string, unknown>[]).map((n) => ({ id: n.id as string, type: n.type as string, params: isObj(n.params) ? (n.params as SavedNode['params']) : {}, label: typeof n.label === 'string' ? n.label : undefined, x: Number(n.x) || 0, y: Number(n.y) || 0 })),
+      edges: (v.edges as Record<string, unknown>[]).map((e, k) => ({ id: str(e.id, `e${k}`), source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null })),
+      annotations: Array.isArray(v.annotations) ? (v.annotations as Record<string, unknown>[]).filter(isObj).map((a) => ({ x: Number(a.x) || 0, y: Number(a.y) || 0, text: String(a.text ?? '') })) : undefined,
+      metrics: Array.isArray(v.metrics) ? (v.metrics as Record<string, unknown>[]).filter(isObj).map((m) => ({ label: String(m.label ?? ''), value: String(m.value ?? '') })) : [],
+      updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : Date.now(),
+    });
+  }
+  if (!variants.length) {
+    skipped.push(`${name}: no usable variants`);
+    return null;
+  }
+  return {
+    id: raw.id,
+    name,
+    kind: raw.kind === 'system' ? 'system' : 'component',
+    category: (typeof raw.category === 'string' && raw.category in LAYER_LABEL ? raw.category : 'Saved') as Category,
+    glyph: str(raw.glyph, name.charAt(0).toUpperCase() || '★'),
+    description: typeof raw.description === 'string' ? raw.description : undefined,
+    origin: typeof raw.origin === 'string' ? raw.origin : undefined,
+    createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : Date.now(),
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : Date.now(),
+    defaultVariant: str(raw.defaultVariant, variants[0].id),
+    variants,
+  };
+}
+
+/** Templates read back from storage: keep what is well-formed, drop the rest (never throws). */
+export function sanitizeTemplates(raw: unknown): Template[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  return raw.map((t, i) => cleanTemplate(t, i, [])).filter((t): t is Template => !!t && !seen.has(t.id) && !!seen.add(t.id));
+}
+
+/** Every template type an unsaved draft mentions (so deleted ones get placeholders). */
+export function draftRefs(drafts: Record<string, { nodes?: { type?: unknown }[] }>): string[] {
+  return Object.values(drafts).flatMap((d) => (Array.isArray(d?.nodes) ? d.nodes.map((n) => String(n?.type ?? '')) : [])).filter((t) => t.startsWith('tpl:'));
+}
+
 export function importTemplates(json: string, existing: Template[]): { added: Template[]; skipped: string[] } {
-  let data: { version?: number; templates?: Template[] };
+  let data: { version?: number; templates?: unknown[] };
   try {
     data = JSON.parse(json);
   } catch {
     return { added: [], skipped: ['The file is not valid JSON.'] };
   }
-  if (data.version !== 1 || !Array.isArray(data.templates)) return { added: [], skipped: ['Not an AISD templates file (expected version 1).'] };
+  if (!isObj(data) || data.version !== 1 || !Array.isArray(data.templates)) return { added: [], skipped: ['Not an AISD templates file (expected version 1).'] };
+  const skipped: string[] = [];
+  const incoming = data.templates.map((t, i) => cleanTemplate(t, i, skipped)).filter((t): t is Template => t !== null);
   const taken = new Set(existing.map((t) => t.id));
   const idMap = new Map<string, string>();
-  for (const t of data.templates) {
+  for (const t of incoming) {
     const id = taken.has(t.id) || idMap.has(t.id) ? newId('t') : t.id;
     idMap.set(t.id, id);
     taken.add(id);
@@ -293,8 +383,7 @@ export function importTemplates(json: string, existing: Template[]): { added: Te
     const p = parseVariantType(type);
     return p && idMap.has(p.tid) ? variantType(idMap.get(p.tid)!, p.vid) : type;
   };
-  let pending = data.templates.map((t) => ({ ...t, id: idMap.get(t.id)!, variants: t.variants.map((v) => ({ ...v, nodes: v.nodes.map((n) => ({ ...n, type: remap(n.type) })) })) }));
-  const skipped: string[] = [];
+  let pending = incoming.map((t) => ({ ...t, origin: undefined, id: idMap.get(t.id)!, variants: t.variants.map((v) => ({ ...v, nodes: v.nodes.map((n) => ({ ...n, type: remap(n.type) })) })) }));
   // drop variants with unknown parts until stable (a dropped variant can break one that nests it)
   const known = new Set<string>();
   for (const t of existing) for (const v of t.variants) known.add(variantType(t.id, v.id));

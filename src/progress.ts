@@ -82,7 +82,7 @@ export function useHydrateProgress() {
           /* ignore corrupt entries */
         }
       }
-      await hydrateTemplates(useProgress.getState().saved);
+      await hydrateTemplates(useProgress.getState().saved); // never throws: a template problem must not block the app
       useProgress.setState({ hydrated: true });
     });
   }, []);

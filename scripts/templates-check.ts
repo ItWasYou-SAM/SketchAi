@@ -25,7 +25,7 @@ const sig = (d: Design) => {
 };
 let uid = 0;
 /** Package a design whose source is `in` and terminator is `stage-out` as a composite. */
-export function pack(d: Design, name = 'part'): SavedComponent {
+export function pack(d: Design, name = 'part', type?: string): SavedComponent {
   const entry = d.edges.find((e) => e.source === 'in')!.target;
   const sc: SavedComponent = {
     id: `t${++uid}`,
@@ -38,6 +38,7 @@ export function pack(d: Design, name = 'part'): SavedComponent {
     edges: d.edges.filter((e) => e.source !== 'in'),
     entry,
     metrics: [],
+    type,
   };
   registerComposite(sc);
   return sc;
@@ -59,11 +60,15 @@ export function pack(d: Design, name = 'part'): SavedComponent {
 {
   const t = { rps: 5, knowledgeShare: 0 };
   const inline = design([node('in', 'traffic', t), node('llm', 'self-llm'), node('resp', 'response')], [['in', 'llm'], ['llm', 'resp']]);
-  const sc = pack(design([node('in', 'traffic', t), node('llm', 'self-llm'), node('out', 'stage-out')], [['in', 'llm'], ['llm', 'out']]));
-  const embedded = design([node('in', 'traffic', t), node('c', `my:${sc.id}`), node('resp', 'response')], [['in', 'c'], ['c', 'resp']]);
+  const inner = design([node('in', 'traffic', t), node('llm', 'self-llm'), node('out', 'stage-out')], [['in', 'llm'], ['llm', 'out']]);
+  pack(inner, 'gpu', 'tpl:gpu:v1');
+  const embedded = design([node('in', 'traffic', t), node('c', 'tpl:gpu:v1'), node('resp', 'response')], [['in', 'c'], ['c', 'resp']]);
   const a = sig(inline);
   const b = sig(embedded);
-  check('self-hosted fixed cost counted when nested', b.r.fixedMonthlyCost > 0 && a.key === b.key, `${a.key}\n  vs ${b.key}`);
+  check('self-hosted fixed cost counted when nested in a template', b.r.fixedMonthlyCost > 0 && a.key === b.key, `${a.key}\n  vs ${b.key}`);
+  const legacy = pack(inner, 'gpu-legacy');
+  const l = simulate(design([node('in', 'traffic', t), node('c', `my:${legacy.id}`), node('resp', 'response')], [['in', 'c'], ['c', 'resp']]), 42);
+  check('Learn-path saves keep their old cost accounting', l.fixedMonthlyCost === 0, String(l.fixedMonthlyCost));
   check('nested self-hosted cost shows on the composite node', (b.r.nodeStats['c']?.costShare ?? 0) > 0.5, JSON.stringify(b.r.nodeStats['c']?.costShare));
 }
 {
@@ -181,6 +186,37 @@ export function pack(d: Design, name = 'part'): SavedComponent {
   check('import skips unknown parts', bad.added.length === 0 && bad.skipped.length === 1, JSON.stringify(bad));
 }
 
+// ---------------------------------------------------------------- final review fixes
+{
+  const M = await import('../src/engine/templateModel');
+  const v = (id: string, nodes: { id: string; type: string }[]) => ({ id, name: id, nodes: [{ id: 'in', type: 'traffic', params: {}, x: 0, y: 0 }, ...nodes.map((n) => ({ ...n, params: {}, x: 0, y: 0 })), { id: 'out', type: 'stage-out', params: {}, x: 0, y: 0 }], edges: ['in', ...nodes.map((n) => n.id), 'out'].slice(0, -1).map((a, i, arr) => ({ id: `e${i}`, source: a, target: [...arr.slice(1), 'out'][i], sourceHandle: 'out' })), metrics: [], updatedAt: 0 });
+  const T = (id: string, vs: ReturnType<typeof v>[]) => ({ id, name: id, kind: 'component' as const, category: 'Saved' as const, glyph: 'x', createdAt: 0, updatedAt: 0, defaultVariant: vs[0].id, variants: vs });
+  const A = T('DA', [v('v1', [{ id: 'llm', type: 'api-llm' }])]);
+  M.registerAll([A]);
+  M.registerAll([]); // A deleted while a canvas still holds it
+  const ghost = REGISTRY['tpl:DA:v1'];
+  check('deleted template leaves a visible, erroring placeholder on open canvases', !!ghost && /missing/i.test(ghost.name) && ghost.process?.({} as never, {} as never, {} as never).kind === 'error');
+  M.registerAll([], ['tpl:GONE2:v9']);
+  check('drafts referencing unknown templates get placeholders after reload', !!REGISTRY['tpl:GONE2:v9']);
+  M.registerAll([A]);
+  check('placeholder is replaced when the template comes back', !/missing/i.test(REGISTRY['tpl:DA:v1'].name));
+
+  const noVariants = M.importTemplates(JSON.stringify({ version: 1, templates: [{ id: 'x', name: 'n' }] }), []);
+  check('import: template without variants is skipped with a reason', noVariants.added.length === 0 && noVariants.skipped.length === 1, JSON.stringify(noVariants));
+  const raw = T('IM', [v('v1', [{ id: 'ch', type: 'chunker' }])]) as unknown as Record<string, unknown>;
+  const loose = JSON.parse(JSON.stringify(raw));
+  delete loose.variants[0].metrics;
+  delete loose.createdAt;
+  const fixed = M.importTemplates(JSON.stringify({ version: 1, templates: [loose] }), []);
+  check('import: missing optional fields are filled in', fixed.added.length === 1 && Array.isArray(fixed.added[0].variants[0].metrics) && typeof fixed.added[0].createdAt === 'number', JSON.stringify(fixed));
+  const noEdges = JSON.parse(JSON.stringify(raw));
+  delete noEdges.variants[0].edges;
+  const ne = M.importTemplates(JSON.stringify({ version: 1, templates: [noEdges] }), []);
+  check('import: variant without nodes/edges arrays is skipped', ne.added.length === 0 && ne.skipped.length >= 1, JSON.stringify(ne));
+  const garbage = M.importTemplates(JSON.stringify({ version: 1, templates: [null, 5, 'x'] }), []);
+  check('import: junk entries do not throw', garbage.added.length === 0 && garbage.skipped.length === 3);
+}
+
 // ---------------------------------------------------------------- Task 3: store
 {
   const { useTemplates } = await import('../src/templates');
@@ -210,7 +246,18 @@ export function pack(d: Design, name = 'part'): SavedComponent {
   const left = S().templates.find((x) => x.id === t.id)!;
   check('store: keeps the last variant and moves the default', left.variants.length === 1 && left.defaultVariant === v2.id);
   S().remove(t.id);
-  check('store: delete unregisters', !REGISTRY[`tpl:${t.id}:${v2.id}`] && S().templates.length === 0);
+  check('store: delete leaves only a placeholder', /missing/i.test(REGISTRY[`tpl:${t.id}:${v2.id}`]?.name ?? 'missing') && S().templates.length === 0);
+
+  // system template: the response can be deleted and added back
+  const { useStore } = await import('../src/store');
+  const sys = S().create({ name: 'Sys', kind: 'system', category: 'Saved' });
+  useStore.getState().loadVariant(sys.id, sys.defaultVariant);
+  useStore.getState().remove('resp');
+  useStore.getState().addComponent('response', { x: 0, y: 0 });
+  const sinks = useStore.getState().nodes.filter((n) => n.data.type === 'response').length;
+  useStore.getState().addComponent('response', { x: 0, y: 0 });
+  const sinks2 = useStore.getState().nodes.filter((n) => n.data.type === 'response').length;
+  check('system template: a deleted response can be added back, but only one', sinks === 1 && sinks2 === 1, `${sinks} ${sinks2}`);
 }
 
 console.log(failed ? `\n${failed} TEMPLATE CHECK(S) FAILED` : '\nALL TEMPLATE CHECKS PASS');

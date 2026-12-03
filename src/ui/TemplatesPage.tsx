@@ -31,8 +31,12 @@ export function TemplatesPage() {
 
   const onImport = async (f: File | undefined) => {
     if (!f) return;
-    const r = useTemplates.getState().importJson(await f.text());
-    setNotice(`Imported ${r.added} template${r.added === 1 ? '' : 's'}.${r.skipped.length ? ` Skipped: ${r.skipped.join('; ')}` : ''}`);
+    try {
+      const r = useTemplates.getState().importJson(await f.text());
+      setNotice(`Imported ${r.added} template${r.added === 1 ? '' : 's'}.${r.skipped.length ? ` Skipped: ${r.skipped.join('; ')}` : ''}`);
+    } catch (e) {
+      setNotice(`Could not import that file: ${(e as Error).message}`);
+    }
     if (file.current) file.current.value = '';
   };
 

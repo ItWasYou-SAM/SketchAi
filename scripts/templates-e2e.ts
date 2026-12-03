@@ -32,7 +32,8 @@ const state = (page: Page) =>
 async function main() {
   mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome-stable', headless: true });
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -118,6 +119,35 @@ async function main() {
 
   const real = errors.filter((e) => !/favicon|Download the React DevTools/.test(e));
   check('no page errors', real.length === 0, real.slice(0, 3).join(' | '));
+
+  // two tabs: a save in one must not be wiped by a stale write from the other
+  const tabB = await context.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await tabB.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await sleep(800);
+  const createIn = async (p: Page, name: string) => {
+    await p.getByRole('button', { name: 'New template' }).first().click();
+    await p.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+    await p.getByRole('button', { name: 'Create & open' }).click();
+    await p.waitForURL(/\/templates\/.+\?v=/);
+    await sleep(600);
+  };
+  await createIn(page, 'Made in tab A');
+  await createIn(tabB, 'Made in tab B');
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await sleep(800);
+  const both = await page.locator('.tpl-card:not(.starter) h3').allTextContents();
+  check('two tabs: neither tab loses the other one’s templates', both.includes('Made in tab A') && both.includes('Made in tab B'), JSON.stringify(both));
+  await tabB.close();
+
+  // corrupt storage must not hang the app
+  await page.evaluate(() => localStorage.setItem('aisd-templates-v1', '{"state":{"templates":[{"id":5,"variants":"nope"}],"drafts":7},"version":0}'));
+  await page.goto(BASE + '/learn', { waitUntil: 'networkidle' });
+  await sleep(1500);
+  check('corrupt template storage does not hang the Learn path', (await page.locator('.cover-cta a.btn-primary').count()) === 1);
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await sleep(1000);
+  check('corrupt template storage: home still loads', await page.getByRole('button', { name: 'New template' }).first().isEnabled());
   await browser.close();
   console.log(failed ? `\n${failed} E2E CHECK(S) FAILED — screenshots in ${OUT}` : `\nE2E PASS — screenshots in ${OUT}`);
   process.exit(failed ? 1 : 0);
