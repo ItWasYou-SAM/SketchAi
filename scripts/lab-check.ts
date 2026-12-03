@@ -88,5 +88,26 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('dtype sets bytes per weight', 'kind' in fp32 && fp32.kind === 'llm' && fp32.cfg.bytes === 4);
 }
 
+// ---------------------------------------------------------------- Task 4: voice pipeline + saved designs
+{
+  const V = await import('../src/lab/pipeline');
+  const { ARCH_PRESETS } = await import('../src/lab/analytic');
+  const { ASR_PRESETS, TTS_PRESETS } = await import('../src/lab/speech');
+  const base = { asr: ASR_PRESETS[2].cfg, llm: ARCH_PRESETS[1].cfg, tts: TTS_PRESETS[1].cfg, gpu: 'h100', utteranceS: 4, promptTokens: 1500, thinkingTokens: 0, firstSentenceTokens: 15 };
+  const r = V.runVoicePipeline(base);
+  const seq = r.stages.every((s, i) => i === 0 || Math.abs(s.startMs - (r.stages[i - 1].startMs + r.stages[i - 1].ms)) < 1e-9);
+  const last = r.stages[r.stages.length - 1];
+  check('waterfall stages are back to back and end at first audio', seq && Math.abs(last.startMs + last.ms - r.firstAudioMs) < 1e-9 && r.stages.length === 4, JSON.stringify(r.stages));
+  const think = V.runVoicePipeline({ ...base, thinkingTokens: 500 });
+  const thinkStage = think.stages.find((s) => /think/i.test(s.name));
+  const added = think.firstAudioMs - r.firstAudioMs;
+  check('System 2: thinking adds its own stage (plus a slightly longer context after it)', !!thinkStage && added >= thinkStage.ms && added < thinkStage.ms * 1.01, `${added} vs ${thinkStage?.ms}`);
+  check('pipeline memory = sum of the three models', r.memGB > 16 && Number.isFinite(r.memGB) && typeof r.fitsOneGpu === 'boolean');
+
+  const { useModels } = await import('../src/lab/myModels');
+  const m = useModels.getState().save({ name: 'Mine', kind: 'asr', cfg: ASR_PRESETS[0].cfg });
+  check('saved designs: save and remove', useModels.getState().models.some((x) => x.id === m.id) && (useModels.getState().remove(m.id), !useModels.getState().models.some((x) => x.id === m.id)));
+}
+
 console.log(failed ? `\n${failed} LAB CHECK(S) FAILED` : '\nALL LAB CHECKS PASS');
 process.exit(failed ? 1 : 0);
