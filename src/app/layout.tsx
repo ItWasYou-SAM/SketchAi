@@ -8,7 +8,7 @@ const heading = Kalam({ subsets: ['latin'], weight: ['400', '700'], variable: '-
 const body = Patrick_Hand({ subsets: ['latin'], weight: '400', variable: '--font-body', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'AISD — learn AI system design from scratch to production',
+  title: 'Akriti — learn AI system design from scratch to production',
   description: 'Wire retrieval, context, RAG, harnesses and multi-model systems from real parts, run them against live traffic, and save what you build — with numbers grounded in docs, formulas and published benchmarks.',
 };
 

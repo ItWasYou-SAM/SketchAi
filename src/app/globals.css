@@ -1,5 +1,5 @@
 /* =====================================================================
-   AISD — hand-drawn notebook / comic theme
+   Akriti — hand-drawn notebook / comic theme
    Design system: ui-ux-pro-max "Sketch Hand-Drawn" style (Kalam + Patrick Hand,
    warm paper, pencil ink, wobbly radii, hard offset shadows, marker accents)
    ===================================================================== */
@@ -89,7 +89,7 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .brandbox { display: flex; align-items: center; gap: 14px; padding: 6px 12px; }
 .brand { display: flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
 .brand b { font-family: var(--font-heading); font-size: 22px; letter-spacing: 0.04em; }
-.logo { width: 34px; height: 34px; color: var(--ink); }
+.logo { width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--line); object-fit: cover; background: #fff; }
 .tabs { display: flex; gap: 2px; }
 .tabs a { color: var(--ink-2); text-decoration: none; padding: 6px 10px; font-size: 17px; border-radius: 9px 14px 10px 12px; min-height: 40px; display: inline-flex; align-items: center; }
 .tabs a:hover { color: var(--ink); background: var(--paper-2); }
