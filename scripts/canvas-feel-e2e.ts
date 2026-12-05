@@ -79,6 +79,46 @@ await page.waitForTimeout(400);
 check('dots stop when paused', (await motion()).t === p0.t);
 await page.evaluate(() => (window as unknown as W).__aisd.useStore.getState().setPlaying(true));
 
+// ------------------------------------------------------------------ keys: Ctrl+C / V / X / Z / Y / A / D
+const mod = process.platform === 'darwin' ? 'Meta' : 'Control';
+const count = () => page.locator('.react-flow__node-component').count();
+await page.mouse.click(1300, 820);
+const n0 = await count();
+await page.locator('.react-flow__node-component').nth(1).click({ position: { x: 60, y: 14 } });
+await page.keyboard.press(`${mod}+c`);
+await page.keyboard.press(`${mod}+v`);
+await page.waitForTimeout(500);
+check('Ctrl+C then Ctrl+V pastes a copy', (await count()) === n0 + 1);
+await page.waitForTimeout(400);
+await page.keyboard.press(`${mod}+z`);
+await page.waitForTimeout(400);
+check('Ctrl+Z undoes the paste', (await count()) === n0);
+await page.keyboard.press(`${mod}+y`);
+await page.waitForTimeout(400);
+check('Ctrl+Y redoes it', (await count()) === n0 + 1);
+await page.keyboard.press(`${mod}+x`);
+await page.waitForTimeout(400);
+check('Ctrl+X cuts the selection', (await count()) === n0);
+await page.keyboard.press(`${mod}+Shift+z`);
+await page.waitForTimeout(400);
+await page.keyboard.press(`${mod}+z`);
+await page.waitForTimeout(400);
+check('Ctrl+Shift+Z redoes and Ctrl+Z undoes again', (await count()) === n0 + 1);
+await page.keyboard.press(`${mod}+a`);
+await page.waitForTimeout(200);
+check('Ctrl+A selects every part', (await page.locator('.react-flow__node-component.selected').count()) === (await count()));
+await page.mouse.click(1300, 820);
+await page.evaluate(() => (window as unknown as W).__aisd.useStore.getState().setPaletteOpen?.(true));
+await page.waitForTimeout(400);
+const search = page.getByPlaceholder(/Search parts/i);
+if (await search.isVisible().catch(() => false)) {
+  await search.fill('cache');
+  await search.press(`${mod}+a`);
+  await search.press(`${mod}+x`);
+  await page.waitForTimeout(300);
+  check('keys inside a text field stay with the field', (await count()) === n0 + 1 && (await search.inputValue()) === '', `${await count()} parts (want ${n0 + 1}), field "${await search.inputValue()}"`);
+}
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} failed` : '\nall canvas-feel checks passed');

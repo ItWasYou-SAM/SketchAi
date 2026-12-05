@@ -74,7 +74,7 @@ interface State {
 }
 
 let idCounter = 1;
-const nextId = (type: string) => `${type.split('-')[0]}${idCounter++}`;
+export const nextId = (type: string) => `${type.split('-')[0]}${idCounter++}`;
 
 function fromTemplate(id: string) {
   const t = TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[0];

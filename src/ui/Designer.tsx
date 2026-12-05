@@ -6,6 +6,7 @@ import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useHydrateProgress, useProgress } from '../progress';
 import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
 import { useTemplates } from '../templates';
+import { copySelection, cutSelection, duplicate, hasClip, initHistory, paste, pasteFromSystem, redo, selectAll, undo } from '../editing';
 import { VariantBar } from './VariantBar';
 import { StagePanel } from './StagePanel';
 import { FlowEdge } from './FlowEdge';
@@ -260,9 +261,32 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
 function DesignerInner({ mode }: { mode: Mode }) {
   useLiveLoop();
   useEffect(() => {
+    const stop = initHistory();
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
+      const el = e.target as HTMLElement;
+      const tag = el.tagName;
+      // typing in a field keeps the browser's own copy / paste / undo
+      const typing = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable;
       if (e.key === 'Escape') useStore.getState().select(null);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && !document.querySelector('[role="dialog"]')) {
+        const k = e.key.toLowerCase();
+        const run: Record<string, () => void> = {
+          z: e.shiftKey ? redo : undo,
+          y: redo,
+          a: selectAll,
+          c: () => void copySelection(),
+          x: cutSelection,
+          v: () => (hasClip() ? paste() : void pasteFromSystem()),
+          d: duplicate,
+        };
+        // let the browser copy text the user has highlighted on a panel
+        if (k === 'c' && window.getSelection()?.toString()) return;
+        if (run[k]) {
+          e.preventDefault();
+          run[k]();
+        }
+        return;
+      }
       if (e.key === ' ' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         const s = useStore.getState();
@@ -270,7 +294,10 @@ function DesignerInner({ mode }: { mode: Mode }) {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      stop();
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
   return (
     <ReactFlowProvider>

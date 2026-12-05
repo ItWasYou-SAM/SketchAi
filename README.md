@@ -90,6 +90,20 @@ Open **Model Lab** in the top bar. Five tabs:
 
 Nothing is downloaded: models are “run” as arithmetic and a performance model, not by loading weights.
 
+## ⌨️ Canvas controls
+
+| Keys / gesture | Does |
+|---|---|
+| Two-finger scroll (mouse wheel) | Pan; Shift+wheel pans sideways |
+| Pinch (Ctrl+scroll) | Zoom |
+| Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | Undo · redo (a whole drag is one step) |
+| Ctrl+C · Ctrl+X · Ctrl+V | Copy, cut, paste the selected parts and the wires between them |
+| Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
+| Delete / Backspace | Remove the selection |
+| Esc · Space | Clear the selection · pause / resume the simulation |
+
+Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
+
 ## 🗺️ The path (Learn)
 
 ```mermaid
