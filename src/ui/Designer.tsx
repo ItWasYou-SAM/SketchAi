@@ -133,7 +133,7 @@ function Canvas() {
         deleteKeyCode={['Backspace', 'Delete']}
       >
         <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="rgba(60,50,30,0.07)" />
-        <Controls showInteractive={false} position="bottom-right" />
+        <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
       </ReactFlow>
       {nodes.length === 0 && (
         <div className="canvas-empty">

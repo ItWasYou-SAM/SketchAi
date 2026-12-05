@@ -127,7 +127,8 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .right-actions { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
 .right-actions select { max-width: 200px; }
 .stage-chip { font-family: var(--font-heading); font-weight: 700; padding: 0 6px; white-space: nowrap; background: linear-gradient(transparent 55%, var(--postit) 55%); }
-.hints { position: absolute; top: 92px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; z-index: 5; pointer-events: none; font-size: 14px; color: var(--ink-3); }
+/* hints sit in the gap between the parts palette (left, 302px) and a right panel (350px) */
+.hints { position: absolute; top: 92px; left: 314px; right: 374px; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; z-index: 5; pointer-events: none; font-size: 14px; color: var(--ink-3); }
 .hints span::before { content: '✎ '; }
 
 /* palette */
@@ -213,7 +214,7 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 /* tour + stage panel (right) */
 .tour, .stage-panel { position: absolute; right: 12px; top: 92px; width: 350px; padding: 14px 16px; z-index: 17; animation: slidein 0.25s ease-out; }
 .inspector ~ .tour, .tour:has(~ .inspector), .inspector ~ .stage-panel, .stage-panel:has(~ .inspector) { right: 376px; }
-.stage-panel { max-height: calc(100% - 170px); overflow-y: auto; }
+.stage-panel { max-height: calc(100% - 92px - 62px); overflow-y: auto; }
 .stage-panel.collapsed { padding-bottom: 10px; }
 .tour-top, .sp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .tour-dots { display: flex; gap: 5px; align-items: center; }
@@ -256,8 +257,9 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .statusbar { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 14px; padding: 6px 14px; font-size: 14px; color: var(--ink-2); z-index: 10; }
 .statusbar b { color: var(--ink); font-family: var(--font-heading); }
 .react-flow__controls { box-shadow: var(--shadow-sm) !important; border: 2px solid var(--line); border-radius: 10px 14px 9px 12px; overflow: hidden; margin: 12px !important; }
-.react-flow__controls-button { background: var(--card) !important; border-bottom: 2px solid var(--line) !important; fill: var(--ink) !important; width: 34px !important; height: 34px !important; }
+.react-flow__controls-button { background: var(--card) !important; border-bottom: 0 !important; border-right: 2px solid var(--line) !important; fill: var(--ink) !important; width: 34px !important; height: 34px !important; }
 .react-flow__controls-button:hover { background: var(--postit) !important; }
+.react-flow__controls-button:last-child { border-right: 0 !important; }
 .toast { position: absolute; left: 50%; transform: translateX(-50%) rotate(-1deg); top: 120px; background: #fff0f0; border: 2.5px solid var(--bad); box-shadow: var(--shadow-sm); padding: 10px 16px; border-radius: var(--wobble-2); cursor: pointer; z-index: 40; }
 
 /* ------------------------------------------------------------------ live node */
@@ -515,15 +517,20 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .lessons ul { padding-left: 18px; margin: 6px 0 0; }
 
 /* ------------------------------------------------------------------ responsive */
-@media (max-width: 1380px) {
+/* the stats bar needs ~960px beside a ~500px brand and ~480px of actions: below 2000px it takes its own row */
+@media (max-width: 1999px) {
   .top-row { flex-wrap: wrap; }
   .hud { order: 3; flex-basis: 100%; }
   .right-actions { margin-left: auto; }
   .library, .inspector, .tour, .stage-panel, .palette-toggle { top: 170px; }
+  .stage-panel { max-height: calc(100% - 170px - 62px); }
   .hints { top: 172px; }
   .hud-metrics { gap: 12px; }
 }
 @media (max-width: 1100px) {
+  .hints { display: none; }
+  .right-actions .btn-label { display: none; }
+  .right-actions select { max-width: 170px; }
   .strip { grid-template-columns: repeat(2, 1fr); }
   .cover { grid-template-columns: 1fr; }
   .lab-top { grid-template-columns: 1fr 1fr; }

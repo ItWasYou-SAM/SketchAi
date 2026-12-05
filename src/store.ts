@@ -6,6 +6,7 @@ import { REGISTRY } from './engine/registry';
 import { STAGES, evaluate } from './engine/curriculum';
 import { simulate, type Design } from './engine/simulate';
 import { IN_ID, OUT_ID, buildStageGraph } from './engine/stageDesign';
+import { layoutColumns } from './engine/layout';
 import { useProgress } from './progress';
 import { TEMPLATES, Y_SCALE, materialize, type TourStep } from './engine/templates';
 import { variantType } from './engine/templateModel';
@@ -106,7 +107,9 @@ function fromStage(stageId: string, fresh = false) {
     if (ok) return { nodes: draft.nodes.map((n) => lock(n)), edges: draft.edges, baselineRps: Number(stage.traffic.rps) };
   }
   const g = buildStageGraph(stage, stage.starter, stage.starterEdges, () => undefined);
-  const nodes: FlowNode[] = g.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...(n.params ?? {}) } } }));
+  // the curriculum's hand-set positions are too close for readable connections: lay the starter out in columns
+  const at = layoutColumns(g.nodes.map((n) => n.id), g.edges.map(([s, t]) => [s, t]), { last: OUT_ID });
+  const nodes: FlowNode[] = g.nodes.map((n) => lock({ id: n.id, type: 'component', position: at.get(n.id) ?? { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...(n.params ?? {}) } } }));
   const edges: Edge[] = g.edges.map(([s, t, h], i) => ({ id: `e${i}-${s}-${t}`, source: s, target: t, sourceHandle: h ?? REGISTRY[g.nodes.find((n) => n.id === s)!.type]?.outputs[0]?.id, type: 'flow' }));
   return { nodes, edges, baselineRps: Number(stage.traffic.rps) };
 }

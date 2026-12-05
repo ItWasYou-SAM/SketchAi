@@ -108,11 +108,12 @@ export function RightActions() {
             loadStage(stageId, true);
           }}
           title="Start this stage over from the starter design"
+          aria-label="Start over"
         >
-          <RotateCcw size={16} aria-hidden="true" /> Start over
+          <RotateCcw size={16} aria-hidden="true" /> <span className="btn-label">Start over</span>
         </button>
-        <button className="btn" onClick={() => runReport(true)} disabled={reporting} title="Seeded Monte-Carlo with every percentile and failure cause">
-          <FileBarChart size={16} aria-hidden="true" /> {reporting ? 'Analyzing…' : 'Report'}
+        <button className="btn" onClick={() => runReport(true)} disabled={reporting} title="Seeded Monte-Carlo with every percentile and failure cause" aria-label="Report">
+          <FileBarChart size={16} aria-hidden="true" /> <span className="btn-label">{reporting ? 'Analyzing…' : 'Report'}</span>
         </button>
       </div>
     );
@@ -120,8 +121,8 @@ export function RightActions() {
   if (mode === 'template')
     return (
       <div className="float sketch-card right-actions">
-        <button className="btn btn-primary" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis">
-          <FileBarChart size={16} aria-hidden="true" /> {reporting ? 'Analyzing…' : 'Full report'}
+        <button className="btn btn-primary" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis" aria-label="Full report">
+          <FileBarChart size={16} aria-hidden="true" /> <span className="btn-label">{reporting ? 'Analyzing…' : 'Full report'}</span>
         </button>
       </div>
     );
@@ -135,12 +136,12 @@ export function RightActions() {
         ))}
       </select>
       {tpl?.tour?.length ? (
-        <button className="btn" onClick={() => setTourStep(tourStep === null ? 0 : null)}>
-          <Zap size={16} aria-hidden="true" /> Guided tour
+        <button className="btn" onClick={() => setTourStep(tourStep === null ? 0 : null)} aria-label="Guided tour" title="Guided tour">
+          <Zap size={16} aria-hidden="true" /> <span className="btn-label">Guided tour</span>
         </button>
       ) : null}
-      <button className="btn btn-primary" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis">
-        <FileBarChart size={16} aria-hidden="true" /> {reporting ? 'Analyzing…' : 'Full report'}
+      <button className="btn btn-primary" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis" aria-label="Full report">
+        <FileBarChart size={16} aria-hidden="true" /> <span className="btn-label">{reporting ? 'Analyzing…' : 'Full report'}</span>
       </button>
     </div>
   );
