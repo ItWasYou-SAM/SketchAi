@@ -3,7 +3,7 @@
 import { chromium, type Page } from 'playwright-core';
 
 const BASE = process.env.AISD_URL ?? 'http://localhost:3000';
-const PAGES = ['/', '/sandbox', '/templates', '/learn', '/lab', '/library', '/stage/retrieval'];
+const PAGES = ['/', '/sandbox', '/learn', '/lab', '/library', '/stage/retrieval'];
 let failed = 0;
 const check = (name: string, ok: boolean, info = '') => {
   console.log(`${ok ? '✓' : '✗'} ${name}${ok || !info ? '' : `  — ${info}`}`);

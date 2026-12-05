@@ -723,3 +723,50 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 [data-theme='dark'] .hbar-fill { background: repeating-linear-gradient(-45deg, #4c95e8 0 3px, #24466e 3px 6px); }
 [data-theme='dark'] .logo { border-color: var(--line); }
 .theme-toggle { margin-left: 2px; }
+
+/* ---------------------------------------------------------------- phones and tablets (touch layout)
+   The canvas gets the screen: one-row top bar with scrolling tabs, a trimmed stats bar, panels as bottom
+   sheets, pinch to zoom instead of zoom buttons. Breakpoint shared with isCompact() in store.ts. */
+@media (max-width: 900px) {
+  .top-row { top: 8px; left: 8px; right: 8px; gap: 6px; }
+  .brandbox { flex: 1 1 100%; min-width: 0; padding: 2px 6px; gap: 6px; flex-wrap: nowrap; }
+  .brand { min-width: 40px; min-height: 40px; justify-content: center; }
+  /* the row scrolls sideways; its right edge fades to show there is more */
+  .tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a { flex: 0 0 auto; padding: 6px 8px; font-size: 15px; }
+  .right-actions { flex: 1 1 100%; margin-left: 0; padding: 4px 6px; gap: 6px; }
+  .right-actions select { flex: 1; min-width: 0; max-width: none; }
+  .right-actions .btn, .right-actions .icon-btn { min-width: 40px; min-height: 40px; padding: 4px 10px; }
+  .stage-chip { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+  .hud { order: 3; flex: 1 1 100%; gap: 10px; padding: 4px 10px; }
+  .hud-load-top, .hud-ticks, .hud-note, .hud-metric:not(.big), .hud-controls button:not(:first-child) { display: none; }
+  .hud-rps { font-size: 22px; min-width: 0; }
+  .hud-slider { flex: 1 1 auto; width: auto; min-width: 80px; padding-bottom: 0; }
+  .hud-metrics { margin-left: 0; }
+  .hud-metric.big b { font-size: 22px; }
+  .hud-controls { padding-left: 8px; }
+
+  /* panels slide up from the bottom, one at a time */
+  .library, .inspector, .tour, .stage-panel {
+    top: auto !important; left: 8px !important; right: 8px !important; bottom: 8px; width: auto; max-height: 58vh; overflow-y: auto;
+  }
+  .library { height: 58vh; }
+  .stage-panel { max-height: 58vh; }
+  .inspector ~ .tour, .tour:has(~ .inspector), .inspector ~ .stage-panel, .stage-panel:has(~ .inspector) { display: none; }
+  .palette-toggle { top: 186px; bottom: auto; left: 8px; }
+  .canvas-tools { right: 8px; top: 186px; bottom: auto; }
+  .stage-panel.collapsed .sp-title { display: none; }
+  .react-flow__controls, .statusbar, .align-count { display: none; }
+  .align-bar { top: 240px; bottom: auto; max-width: calc(100vw - 16px); overflow-x: auto; }
+  .note { max-width: 260px; }
+}
+/* tablets have room for more of the stats bar */
+@media (min-width: 701px) and (max-width: 900px) {
+  .hud-metric:not(.big):nth-child(-n + 4), .hud-controls button:not(:first-child) { display: flex; }
+  .hud-metrics { margin-left: auto; }
+}
+@media (max-width: 700px) {
+  .brand b { display: none; }
+  .logo { width: 30px; height: 30px; }
+}

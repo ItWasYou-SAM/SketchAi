@@ -9,6 +9,8 @@ import { IN_ID, OUT_ID, buildStageGraph } from './engine/stageDesign';
 import { layoutColumns } from './engine/layout';
 import { alignBoxes, distributeBoxes, snapBox, type AlignHow, type Box, type Guide } from './align';
 
+/** Phone or tablet (the 900px touch-layout breakpoint in globals.css): panels start closed so the canvas gets the screen. */
+export const isCompact = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 900px)').matches;
 /** Set while Alt is held: a dragged part does not snap. */
 export const dragMods = { free: false };
 /** A part's box on the canvas, using its measured size once React Flow has measured it. */
@@ -197,8 +199,8 @@ export const useStore = create<State>((set, get) => ({
   reporting: false,
   error: null,
   seed: 42,
-  paletteOpen: true,
-  tourStep: 0,
+  paletteOpen: !isCompact(),
+  tourStep: isCompact() ? null : 0,
 
   guides: [],
   onNodesChange: (c) => {
@@ -352,7 +354,7 @@ export const useStore = create<State>((set, get) => ({
     set({ ...g, mode: 'template', stageId: null, editing: { tid, vid }, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true });
   },
   loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', editing: null, stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
-  loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', editing: null, stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
+  loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', editing: null, stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length && !isCompact() ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
   setLoad: (rps) => {
     const src = get().nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
     if (src) get().updateParams(src.id, { rps: +rps.toPrecision(3) });

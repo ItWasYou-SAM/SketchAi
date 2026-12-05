@@ -86,7 +86,7 @@ function Canvas() {
   const paletteOpen = useStore((s) => s.paletteOpen);
   const mode = useStore((s) => s.mode);
   useEffect(() => {
-    const fit = () => fitView({ padding: { top: '120px', bottom: '70px', left: paletteOpen ? '320px' : '40px', right: mode !== 'sandbox' ? '400px' : '60px' }, duration: 450, maxZoom: 1 });
+    const fit = () => fitView({ padding: freeArea(), duration: 450, maxZoom: 1 });
     const t = window.setTimeout(fit, 80);
     let r = 0;
     const onResize = () => {
@@ -272,6 +272,32 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
   const ready = useMode(mode, stageId, variant);
   if (!ready) return <div className="loading-screen">Sharpening pencils…</div>;
   return <DesignerInner mode={mode} />;
+}
+
+/** Room the floating panels leave on the canvas, measured from the page, as fitView padding. */
+function freeArea() {
+  const W = window.innerWidth, H = window.innerHeight;
+  const box = (sel: string) => {
+    const e = document.querySelector(sel);
+    if (!e || getComputedStyle(e).display === 'none') return null;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 ? r : null;
+  };
+  const tops = [...document.querySelectorAll('.top-row > *')].map((e) => e.getBoundingClientRect().bottom);
+  let top = Math.max(80, ...tops) + 24, left = 32, right = 32, bottom = 64;
+  for (const sel of ['.library', '.stage-panel', '.tour', '.inspector']) {
+    const r = box(sel);
+    if (!r) continue;
+    // a bottom sheet (touch layout) takes the bottom; a side panel takes its side
+    if (r.width > W * 0.8) bottom = Math.max(bottom, H - r.top + 24);
+    else if (r.left < W / 2) left = Math.max(left, r.right + 24);
+    else right = Math.max(right, W - r.left + 24);
+  }
+  // never squeeze the design into less than a third of the screen
+  if (left + right > W * 0.66) left = right = 24;
+  if (top + bottom > H * 0.66) bottom = Math.max(24, H * 0.66 - top);
+  const px = (n: number) => `${Math.round(n)}px` as const;
+  return { top: px(top), bottom: px(bottom), left: px(left), right: px(right) };
 }
 
 function DesignerInner({ mode }: { mode: Mode }) {
