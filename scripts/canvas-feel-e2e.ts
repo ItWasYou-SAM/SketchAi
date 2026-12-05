@@ -169,6 +169,62 @@ await page.keyboard.press(`${mod}+z`);
 await page.waitForTimeout(300);
 check('Ctrl+Z undoes an align', (await nodesNow())[2].y !== aligned[2].y || (await nodesNow())[1].y !== aligned[1].y);
 
+// ------------------------------------------------------------------ notes and sections
+type NN = { id: string; type: string; position: { x: number; y: number }; data: { text?: string; editing?: boolean; color?: string }; width?: number };
+const all = () => page.evaluate(() => (window as unknown as { __aisd: { useStore: { getState: () => { nodes: NN[]; playing: boolean } } } }).__aisd.useStore.getState().nodes.map((n) => ({ id: n.id, type: n.type, x: n.position.x, y: n.position.y, text: n.data.text, editing: n.data.editing, color: n.data.color })));
+const playingNow = () => page.evaluate(() => (window as unknown as { __aisd: { useStore: { getState: () => { playing: boolean } } } }).__aisd.useStore.getState().playing);
+await page.keyboard.press('Escape');
+await page.mouse.click(1300, 820);
+const wasPlaying = await playingNow();
+await page.mouse.dblclick(760, 760);
+await page.waitForTimeout(200);
+await page.keyboard.type('Queue grows here first');
+check('typing in a new note does not trigger canvas keys', (await playingNow()) === wasPlaying);
+await page.keyboard.press('Control+Enter');
+await page.waitForTimeout(200);
+const written = (await all()).find((n) => n.type === 'note' && n.text === 'Queue grows here first');
+check('double-clicking the canvas writes a note there', !!written && !written.editing);
+check('the note shows as text on the canvas', (await page.locator('.react-flow__node-note .note', { hasText: 'Queue grows here first' }).count()) === 1);
+await page.locator('.react-flow__node-note .note', { hasText: 'Queue grows here first' }).dblclick();
+await page.waitForTimeout(200);
+await page.keyboard.press('ControlOrMeta+a');
+await page.keyboard.type('Queue grows at the LLM');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+check('double-clicking a note edits it', (await all()).some((n) => n.type === 'note' && n.text === 'Queue grows at the LLM'));
+
+await page.mouse.click(1300, 820);
+await comps.nth(1).click({ position: { x: 60, y: 14 } });
+await comps.nth(2).click({ position: { x: 60, y: 14 }, modifiers: ['Shift'] });
+await page.getByRole('button', { name: 'Add a section' }).click();
+await page.waitForTimeout(300);
+const secs = (await all()).filter((n) => n.type === 'section');
+check('the section button wraps the selected parts', secs.length === 1);
+const sec = page.locator('.react-flow__node-section');
+await sec.locator('.section-name').dblclick();
+await page.keyboard.type('Serving');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+check('a section can be renamed in place', (await all()).some((n) => n.type === 'section' && n.text === 'Serving'));
+await page.getByRole('button', { name: 'green section' }).click();
+check('a section can be recoloured', (await all()).some((n) => n.type === 'section' && n.color === 'green'));
+const partsBefore = (await all()).filter((n) => n.type === 'component');
+// parts wholly inside the section, measured on screen
+const inSection = await page.evaluate(() => {
+  const r = document.querySelector('.react-flow__node-section')!.getBoundingClientRect();
+  return [...document.querySelectorAll('.react-flow__node-component')].filter((e) => { const b = e.getBoundingClientRect(); return b.left >= r.left && b.top >= r.top && b.right <= r.right && b.bottom <= r.bottom; }).map((e) => e.getAttribute('data-id'));
+});
+const head = (await sec.locator('.section-name').boundingBox())!;
+await page.mouse.move(head.x + 10, head.y + 8);
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) await page.mouse.move(head.x + 10, head.y + 8 + 10 * i);
+await page.mouse.up();
+await page.waitForTimeout(300);
+const partsAfter = (await all()).filter((n) => n.type === 'component');
+const movedParts = partsAfter.filter((p) => { const b = partsBefore.find((q) => q.id === p.id)!; return p.y !== b.y; });
+check('dragging a section by its name moves the parts inside', inSection.length >= 2 && movedParts.length === inSection.length && movedParts.every((m) => inSection.includes(m.id)), `${movedParts.map((m) => m.id)} vs ${inSection}`);
+check('parts outside the section stay put', partsAfter.filter((p) => !inSection.includes(p.id)).every((p) => partsBefore.find((q) => q.id === p.id)!.y === p.y));
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} failed` : '\nall canvas-feel checks passed');

@@ -101,6 +101,8 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 | Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
 | Drag a part | Snaps into line with nearby parts (red guide); hold Alt to place it freely |
 | Shift+click · Shift+drag | Add to the selection · select with a box; two or more parts show the align bar |
+| Double-click the canvas | Write a note there (double-click a note to edit it; Ctrl+Enter or Esc to finish) |
+| Section button (bottom right) | Draw a named, coloured area; with parts selected it wraps them, and dragging it by its name moves them along |
 | Delete / Backspace | Remove the selection |
 | Esc · Space | Clear the selection · pause / resume the simulation |
 

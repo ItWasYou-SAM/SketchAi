@@ -129,7 +129,7 @@ function insert(src: Snap, offset: number) {
   const { nodes, edges } = useStore.getState();
   const map = new Map<string, string>();
   const added = src.nodes.map((n) => {
-    const id = nextId(n.type === 'component' ? n.data.type : 'note');
+    const id = nextId(n.type === 'component' ? n.data.type : (n.type ?? 'note'));
     map.set(n.id, id);
     return { ...n, id, selected: true, dragging: false, deletable: undefined, position: { x: n.position.x + offset, y: n.position.y + offset } } as FlowNode;
   });

@@ -103,7 +103,3 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
 }
 export const LiveNode = memo(LiveNodeImpl);
 
-function NoteNodeImpl({ data }: NodeProps<FlowNode>) {
-  return <div className="note">{data.text}</div>;
-}
-export const NoteNode = memo(NoteNodeImpl);

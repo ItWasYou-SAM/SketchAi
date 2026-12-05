@@ -14,7 +14,8 @@ export interface TemplateVariant {
   notes?: string;
   nodes: SavedNode[];
   edges: SavedComponent['edges'];
-  annotations?: { x: number; y: number; text: string }[];
+  /** Notes and sections drawn on the canvas; a section has a size and a colour, and its text is its name. */
+  annotations?: Annotation[];
   metrics: { label: string; value: string }[];
   updatedAt: number;
 }
@@ -36,6 +37,8 @@ export interface Template {
 
 export const variantType = (tid: string, vid: string) => `tpl:${tid}:${vid}`;
 export const templateFamily = (tid: string) => `tpl:${tid}`;
+
+export type Annotation = { x: number; y: number; text: string; kind?: 'note' | 'section'; w?: number; h?: number; color?: string };
 
 export function parseVariantType(type: string): { tid: string; vid: string } | null {
   const m = /^tpl:([^:]+):(.+)$/.exec(type);
@@ -326,7 +329,13 @@ function cleanTemplate(raw: unknown, i: number, skipped: string[]): Template | n
       notes: typeof v.notes === 'string' ? v.notes : undefined,
       nodes: (v.nodes as Record<string, unknown>[]).map((n) => ({ id: n.id as string, type: n.type as string, params: isObj(n.params) ? (n.params as SavedNode['params']) : {}, label: typeof n.label === 'string' ? n.label : undefined, x: Number(n.x) || 0, y: Number(n.y) || 0 })),
       edges: (v.edges as Record<string, unknown>[]).map((e, k) => ({ id: str(e.id, `e${k}`), source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null })),
-      annotations: Array.isArray(v.annotations) ? (v.annotations as Record<string, unknown>[]).filter(isObj).map((a) => ({ x: Number(a.x) || 0, y: Number(a.y) || 0, text: String(a.text ?? '') })) : undefined,
+      annotations: Array.isArray(v.annotations)
+        ? (v.annotations as Record<string, unknown>[]).filter(isObj).map((a): Annotation => {
+            const base = { x: Number(a.x) || 0, y: Number(a.y) || 0, text: String(a.text ?? '') };
+            if (a.kind !== 'section') return base;
+            return { ...base, kind: 'section', w: Math.max(80, Number(a.w) || 400), h: Math.max(60, Number(a.h) || 300), color: typeof a.color === 'string' ? a.color : undefined };
+          })
+        : undefined,
       metrics: Array.isArray(v.metrics) ? (v.metrics as Record<string, unknown>[]).filter(isObj).map((m) => ({ label: String(m.label ?? ''), value: String(m.value ?? '') })) : [],
       updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : Date.now(),
     });

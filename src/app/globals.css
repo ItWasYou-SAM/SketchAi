@@ -320,8 +320,32 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .lnode:hover .react-flow__handle-right.handle { transform: translate(50%, -50%) scale(1.4); }
 .handle:hover { background: var(--red) !important; }
 .handle-label { position: absolute; left: 15px; top: -9px; font-size: 13px; color: var(--ink); white-space: nowrap; pointer-events: none; background: var(--paper); padding: 0 4px; border-radius: 4px; }
-.note { width: 400px; padding: 12px 14px; background: var(--postit); border: 2px solid var(--line); border-radius: 3px 8px 4px 7px; box-shadow: var(--shadow-sm); font-size: 16px; line-height: 1.45; transform: rotate(-1.2deg); cursor: grab; }
-.note::before { content: ''; position: absolute; top: -12px; left: 45%; width: 70px; height: 22px; background: rgba(210, 200, 170, 0.75); border: 1px solid rgba(0, 0, 0, 0.12); transform: rotate(3deg); }
+.note { display: block; width: max-content; max-width: 380px; min-width: 120px; padding: 4px 8px; font-family: var(--font-heading); font-size: 18px; line-height: 1.35; color: var(--ink-2); white-space: pre-wrap; border-radius: 6px; cursor: grab; }
+.react-flow__node-note:hover .note, .react-flow__node-note.selected .note { outline: 1.5px dashed var(--faint); outline-offset: 2px; }
+.note-edit { width: 300px; max-width: none; resize: none; overflow: hidden; border: 0; outline: 1.5px dashed var(--blue) !important; background: rgba(255, 255, 255, 0.7); cursor: text; }
+
+/* sections: tinted areas behind the parts, with a name on the top edge */
+.section { width: 100%; height: 100%; border: 1.5px dashed var(--sec-line); background: var(--sec-fill); border-radius: 14px; }
+.section-head { position: absolute; left: 14px; top: 10px; right: 14px; display: flex; align-items: center; gap: 10px; }
+.section-name { font-family: var(--font-heading); font-weight: 700; font-size: 17px; color: var(--sec-ink); background: transparent; border: 0; padding: 0 2px; cursor: grab; }
+input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-radius: 4px; background: rgba(255, 255, 255, 0.8); width: 220px; }
+.section-colors { display: flex; gap: 4px; margin-left: auto; }
+.sec-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--sec-line); background: var(--sec-fill); cursor: pointer; padding: 0; }
+.sec-swatch.on { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--sec-ink); }
+.sec-grey { --sec-fill: rgba(120, 110, 95, 0.07); --sec-line: #b9b1a4; --sec-ink: #6f675b; }
+.sec-blue { --sec-fill: rgba(45, 93, 161, 0.07); --sec-line: #9db4d6; --sec-ink: #2d5da1; }
+.sec-green { --sec-fill: rgba(47, 133, 90, 0.08); --sec-line: #9ccbb0; --sec-ink: #2f7d55; }
+.sec-amber { --sec-fill: rgba(217, 130, 43, 0.08); --sec-line: #e2b98a; --sec-ink: #a8621c; }
+.sec-red { --sec-fill: rgba(224, 49, 49, 0.06); --sec-line: #e9a3a3; --sec-ink: #c92a2a; }
+.sec-purple { --sec-fill: rgba(112, 72, 232, 0.06); --sec-line: #bba8ef; --sec-ink: #6741d9; }
+.react-flow__node-section { pointer-events: none; }
+.react-flow__node-section .section-head, .react-flow__node-section .section, .react-flow__node-section .react-flow__resize-control { pointer-events: auto; }
+.react-flow__node-section.selected .section { border-style: solid; }
+.sec-line { border-color: var(--blue) !important; }
+.sec-handle { width: 9px !important; height: 9px !important; background: var(--card) !important; border: 1.5px solid var(--blue) !important; border-radius: 2px !important; }
+
+/* add a note or a section: beside the zoom buttons */
+.canvas-tools { position: absolute; right: 136px; bottom: 12px; display: flex; gap: 2px; padding: 2px 4px; z-index: 10; }
 
 /* edges: a thin warm-grey line, small dots flowing toward the target, an arrowhead, a monospaced rate */
 :root { --edge: #b6aea2; --dot: #474c55; --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; }

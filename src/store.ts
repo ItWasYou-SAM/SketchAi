@@ -15,13 +15,16 @@ export const dragMods = { free: false };
 const boxOf = (n: FlowNode): Box => ({ id: n.id, x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 272, h: n.measured?.height ?? n.height ?? 120 });
 import { useProgress } from './progress';
 import { TEMPLATES, Y_SCALE, materialize, type TourStep } from './engine/templates';
-import { variantType } from './engine/templateModel';
+import { variantType, type Annotation } from './engine/templateModel';
 import { useTemplates, type VariantDraft } from './templates';
 import { fmtMs, fmtPct, fmtUsd } from './ui/format';
 import type { Params, RunResult } from './engine/types';
 
-export type NodeData = { type: string; params: Params; label?: string; text?: string };
-export type FlowNode = Node<NodeData, 'component' | 'note'>;
+/** text: a note's words or a section's name; editing: a note open for typing; color: a section's tint. */
+export type NodeData = { type: string; params: Params; label?: string; text?: string; editing?: boolean; color?: string };
+export type FlowNode = Node<NodeData, 'component' | 'note' | 'section'>;
+/** Section tints (names map to colours in globals.css). */
+export const SECTION_COLORS = ['grey', 'blue', 'green', 'amber', 'red', 'purple'] as const;
 
 export type Mode = 'sandbox' | 'stage' | 'template';
 
@@ -55,6 +58,13 @@ interface State {
   // actions
   onNodesChange: (c: NodeChangeset<FlowNode>) => void;
   onEdgesChange: (c: EdgeChangeset<Edge>) => void;
+  /** Add a note at a canvas point, open for typing; returns its id. */
+  addNote: (pos: { x: number; y: number }, text?: string) => string;
+  /** Set a note's words and close it for typing; a note left empty is removed. */
+  setNoteText: (id: string, text: string) => void;
+  /** Add a labelled area drawn behind the parts; returns its id. */
+  addSection: (rect: { x: number; y: number; w: number; h: number }) => string;
+  setSection: (id: string, patch: { text?: string; color?: string }) => void;
   /** Line up (or space evenly) the selected parts. */
   arrange: (how: AlignHow | 'spread-x' | 'spread-y') => void;
   onConnect: (c: Connection) => void;
@@ -114,7 +124,7 @@ function fromStage(stageId: string, fresh = false) {
   if (draft) {
     // drafts may reference saved components that were deleted since
     const ok = draft.nodes.every((n) => n.type !== 'component' || REGISTRY[n.data.type]);
-    if (ok) return { nodes: draft.nodes.map((n) => lock(n)), edges: draft.edges, baselineRps: Number(stage.traffic.rps) };
+    if (ok) return { nodes: draft.nodes.map((n) => lock(n.data.editing ? { ...n, data: { ...n.data, editing: false } } : n)).filter((n) => n.type !== 'note' || (n.data.text ?? '').trim()), edges: draft.edges, baselineRps: Number(stage.traffic.rps) };
   }
   const g = buildStageGraph(stage, stage.starter, stage.starterEdges, () => undefined);
   // the curriculum's hand-set positions are too close for readable connections: lay the starter out in columns
@@ -131,7 +141,10 @@ export function fromVariant(tid: string, vid: string, fresh = false) {
   if (!v) return null;
   const src: VariantDraft = (!fresh && ts.drafts[variantType(tid, vid)]) || v;
   const nodes: FlowNode[] = src.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...n.params }, label: n.label } }));
-  for (const [i, a] of (src.annotations ?? []).entries()) nodes.push({ id: `note-${i}`, type: 'note', position: { x: a.x, y: a.y }, data: { type: 'note', params: {}, text: a.text }, selectable: false, connectable: false });
+  for (const [i, a] of (src.annotations ?? []).entries()) {
+    if (a.kind === 'section') nodes.unshift({ id: `section-${i}`, type: 'section', position: { x: a.x, y: a.y }, width: a.w ?? 400, height: a.h ?? 300, zIndex: -1, connectable: false, data: { type: 'section', params: {}, text: a.text, color: a.color } });
+    else nodes.push({ id: `note-${i}`, type: 'note', position: { x: a.x, y: a.y }, data: { type: 'note', params: {}, text: a.text }, connectable: false });
+  }
   const edges: Edge[] = src.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? REGISTRY[src.nodes.find((n) => n.id === e.source)?.type ?? '']?.outputs[0]?.id, type: 'flow' }));
   const traffic = src.nodes.find((n) => REGISTRY[n.type]?.isSource);
   return { nodes, edges, baselineRps: Number(traffic?.params.rps ?? REGISTRY.traffic.defaults.rps ?? 1) };
@@ -142,7 +155,13 @@ export function canvasToVariant(nodes: FlowNode[], edges: Edge[]): VariantDraft 
   return {
     nodes: nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, label: n.data.label, x: n.position.x, y: n.position.y })),
     edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null })),
-    annotations: nodes.filter((n) => n.type === 'note').map((n) => ({ x: n.position.x, y: n.position.y, text: n.data.text ?? '' })),
+    annotations: nodes.flatMap((n): Annotation[] =>
+      n.type === 'note'
+        ? [{ x: n.position.x, y: n.position.y, text: n.data.text ?? '' }]
+        : n.type === 'section'
+          ? [{ kind: 'section', x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 400, h: n.measured?.height ?? n.height ?? 300, text: n.data.text ?? '', ...(n.data.color ? { color: n.data.color } : {}) }]
+          : [],
+    ),
   };
 }
 
@@ -183,7 +202,23 @@ export const useStore = create<State>((set, get) => ({
 
   guides: [],
   onNodesChange: (c) => {
-    let nodes = c.applyTo(get().nodes);
+    const prevNodes = get().nodes;
+    let nodes = c.applyTo(prevNodes);
+    // a dragged section carries along every part, note and smaller section that sits wholly inside it
+    const secMoves = c.getByType('position').filter((p) => p.position && prevNodes.find((n) => n.id === p.id)?.type === 'section');
+    for (const m of secMoves) {
+      const sec = prevNodes.find((n) => n.id === m.id)!;
+      const dx = m.position!.x - sec.position.x, dy = m.position!.y - sec.position.y;
+      if (!dx && !dy) continue;
+      const r = boxOf(sec);
+      const moved = new Set(c.getByType('position').map((p) => p.id));
+      const inside = new Set(prevNodes.filter((n) => n.id !== sec.id && !moved.has(n.id) && (() => { const b = boxOf(n); return b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h; })()).map((n) => n.id));
+      if (inside.size) nodes = nodes.map((n) => (inside.has(n.id) ? { ...n, position: { x: n.position.x + dx, y: n.position.y + dy } } : n));
+    }
+    if (secMoves.length) {
+      set({ nodes, ...(get().guides.length ? { guides: [] } : {}) });
+      return;
+    }
     // drag moves carry dragging: true, and the drop itself dragging: false; keyboard nudges carry neither
     const drags = c.getByType('position').filter((p) => typeof p.dragging === 'boolean' && p.position);
     // a single part being dragged snaps into line with the others; hold Alt to place it freely
@@ -199,6 +234,27 @@ export const useStore = create<State>((set, get) => ({
     }
     set({ nodes, ...(get().guides.length ? { guides: [] } : {}) });
   },
+  addNote: (pos, text = '') => {
+    const id = nextId('note');
+    const nodes = get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+    set({ nodes: [...nodes, { id, type: 'note', position: pos, data: { type: 'note', params: {}, text, editing: true }, selected: true, connectable: false }], selected: null });
+    return id;
+  },
+  setNoteText: (id, text) => {
+    const t = text.trim();
+    if (!t) set({ nodes: get().nodes.filter((n) => n.id !== id) });
+    else set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, text: t, editing: false } } : n)) });
+  },
+  addSection: ({ x, y, w, h }) => {
+    const id = nextId('section');
+    const count = get().nodes.filter((n) => n.type === 'section').length;
+    const nodes = get().nodes.map((n) => (n.selected ? { ...n, selected: false } : n));
+    const sec: FlowNode = { id, type: 'section', position: { x, y }, width: w, height: h, zIndex: -1, connectable: false, selected: true, data: { type: 'section', params: {}, text: `Section ${count + 1}`, color: SECTION_COLORS[count % SECTION_COLORS.length] } };
+    // sections go first so parts draw on top of them
+    set({ nodes: [sec, ...nodes], selected: null });
+    return id;
+  },
+  setSection: (id, patch) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, ...patch } } : n)) }),
   arrange: (how) => {
     const picked = get().nodes.filter((n) => n.selected && n.type === 'component');
     const boxes = picked.map(boxOf);

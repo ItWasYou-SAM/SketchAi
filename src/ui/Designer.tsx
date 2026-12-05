@@ -14,12 +14,13 @@ import { FlowEdge } from './FlowEdge';
 import { Hud, RightActions } from './Hud';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
-import { LiveNode, NoteNode } from './LiveNode';
+import { LiveNode } from './LiveNode';
+import { CanvasTools, NoteNode, SectionNode } from './CanvasNotes';
 import { Results } from './Results';
 import { Brand } from './TopBar';
 import { Tour } from './Tour';
 
-const nodeTypes = { component: LiveNode, note: NoteNode };
+const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
 const TICK_MS = 100;
 
@@ -111,7 +112,16 @@ function Canvas() {
   );
 
   return (
-    <div className="canvas" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+    <div
+      className="canvas"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      onDoubleClick={(e) => {
+        // double-click on empty canvas writes a note there
+        if (!(e.target as HTMLElement).classList.contains('react-flow__pane')) return;
+        useStore.getState().addNote(screenToFlowPosition({ x: e.clientX, y: e.clientY - 12 }));
+      }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -139,6 +149,7 @@ function Canvas() {
         <Guides />
       </ReactFlow>
       <AlignBar />
+      <CanvasTools />
       {nodes.length === 0 && (
         <div className="canvas-empty">
           <h2>Design an AI system</h2>
@@ -185,6 +196,7 @@ function Hints() {
           <span>Scroll to pan</span>
           <span>Pinch or Ctrl+scroll to zoom</span>
           <span>Drag from palette</span>
+          <span>Double-click for a note</span>
           <span>Space to pause</span>
         </>
       )}
