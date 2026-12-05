@@ -6,6 +6,7 @@ import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useHydrateProgress, useProgress } from '../progress';
 import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
 import { useTemplates } from '../templates';
+import { AlignBar, Guides, useAltToPlaceFreely } from './Alignment';
 import { copySelection, cutSelection, duplicate, hasClip, initHistory, paste, pasteFromSystem, redo, selectAll, undo } from '../editing';
 import { VariantBar } from './VariantBar';
 import { StagePanel } from './StagePanel';
@@ -131,10 +132,13 @@ function Canvas() {
         className="dark"
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={['Backspace', 'Delete']}
+        multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
       >
         <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="rgba(60,50,30,0.07)" />
         <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
+        <Guides />
       </ReactFlow>
+      <AlignBar />
       {nodes.length === 0 && (
         <div className="canvas-empty">
           <h2>Design an AI system</h2>
@@ -260,6 +264,7 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
 
 function DesignerInner({ mode }: { mode: Mode }) {
   useLiveLoop();
+  useAltToPlaceFreely();
   useEffect(() => {
     const stop = initHistory();
     const onKey = (e: KeyboardEvent) => {

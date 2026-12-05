@@ -99,6 +99,8 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 | Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | Undo · redo (a whole drag is one step) |
 | Ctrl+C · Ctrl+X · Ctrl+V | Copy, cut, paste the selected parts and the wires between them |
 | Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
+| Drag a part | Snaps into line with nearby parts (red guide); hold Alt to place it freely |
+| Shift+click · Shift+drag | Add to the selection · select with a box; two or more parts show the align bar |
 | Delete / Backspace | Remove the selection |
 | Esc · Space | Clear the selection · pause / resume the simulation |
 

@@ -7,6 +7,12 @@ import { STAGES, evaluate } from './engine/curriculum';
 import { simulate, type Design } from './engine/simulate';
 import { IN_ID, OUT_ID, buildStageGraph } from './engine/stageDesign';
 import { layoutColumns } from './engine/layout';
+import { alignBoxes, distributeBoxes, snapBox, type AlignHow, type Box, type Guide } from './align';
+
+/** Set while Alt is held: a dragged part does not snap. */
+export const dragMods = { free: false };
+/** A part's box on the canvas, using its measured size once React Flow has measured it. */
+const boxOf = (n: FlowNode): Box => ({ id: n.id, x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 272, h: n.measured?.height ?? n.height ?? 120 });
 import { useProgress } from './progress';
 import { TEMPLATES, Y_SCALE, materialize, type TourStep } from './engine/templates';
 import { variantType } from './engine/templateModel';
@@ -43,10 +49,14 @@ interface State {
   seed: number;
   // ui
   paletteOpen: boolean;
+  /** Snapping guides shown while a part is dragged into line with others. */
+  guides: Guide[];
   tourStep: number | null;
   // actions
   onNodesChange: (c: NodeChangeset<FlowNode>) => void;
   onEdgesChange: (c: EdgeChangeset<Edge>) => void;
+  /** Line up (or space evenly) the selected parts. */
+  arrange: (how: AlignHow | 'spread-x' | 'spread-y') => void;
   onConnect: (c: Connection) => void;
   addComponent: (type: string, pos: { x: number; y: number }) => void;
   /** Add a part without dragging; in stage mode it is appended just before the stage output. */
@@ -171,7 +181,30 @@ export const useStore = create<State>((set, get) => ({
   paletteOpen: true,
   tourStep: 0,
 
-  onNodesChange: (c) => set({ nodes: c.applyTo(get().nodes) }),
+  guides: [],
+  onNodesChange: (c) => {
+    let nodes = c.applyTo(get().nodes);
+    // drag moves carry dragging: true, and the drop itself dragging: false; keyboard nudges carry neither
+    const drags = c.getByType('position').filter((p) => typeof p.dragging === 'boolean' && p.position);
+    // a single part being dragged snaps into line with the others; hold Alt to place it freely
+    if (drags.length === 1 && !dragMods.free) {
+      const id = drags[0].id;
+      const moving = nodes.find((n) => n.id === id);
+      if (moving) {
+        const s = snapBox(boxOf(moving), nodes.filter((n) => n.id !== id && n.type === 'component').map(boxOf));
+        if (s.x !== moving.position.x || s.y !== moving.position.y) nodes = nodes.map((n) => (n.id === id ? { ...n, position: { x: s.x, y: s.y } } : n));
+        set({ nodes, guides: drags[0].dragging ? s.guides : [] });
+        return;
+      }
+    }
+    set({ nodes, ...(get().guides.length ? { guides: [] } : {}) });
+  },
+  arrange: (how) => {
+    const picked = get().nodes.filter((n) => n.selected && n.type === 'component');
+    const boxes = picked.map(boxOf);
+    const at = how === 'spread-x' ? distributeBoxes(boxes, 'x') : how === 'spread-y' ? distributeBoxes(boxes, 'y') : alignBoxes(boxes, how);
+    if (at.size) set({ nodes: get().nodes.map((n) => (at.has(n.id) ? { ...n, position: at.get(n.id)! } : n)) });
+  },
   onEdgesChange: (c) => set({ edges: c.applyTo(get().edges) }),
   onConnect: (c) => {
     if (c.source === c.target) return;

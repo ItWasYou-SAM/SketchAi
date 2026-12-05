@@ -119,6 +119,56 @@ if (await search.isVisible().catch(() => false)) {
   check('keys inside a text field stay with the field', (await count()) === n0 + 1 && (await search.inputValue()) === '', `${await count()} parts (want ${n0 + 1}), field "${await search.inputValue()}"`);
 }
 
+// ------------------------------------------------------------------ alignment: snapping guides, Alt, align bar
+type N = { id: string; type: string; position: { x: number; y: number }; selected?: boolean };
+const nodesNow = () => page.evaluate(() => (window as unknown as { __aisd: { useStore: { getState: () => { nodes: N[] } } } }).__aisd.useStore.getState().nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, x: n.position.x, y: n.position.y })));
+await page.mouse.click(1300, 820);
+await page.evaluate(() => (window as unknown as W).__aisdRf.setViewport({ x: 60, y: 260, zoom: 0.8 }));
+await page.waitForTimeout(400);
+const before = await nodesNow();
+const target = page.locator('.react-flow__node-component').nth(2);
+const grab = async () => { const b = (await target.boundingBox())!; return { x: b.x + 90, y: b.y + 12 }; };
+const dragBy = async (dy: number, alt = false) => {
+  const g = await grab();
+  if (alt) await page.keyboard.down('Alt');
+  await page.mouse.move(g.x, g.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(g.x, g.y + (dy * i) / 8);
+  const guides = await page.locator('.snap-guide').count();
+  await page.mouse.up();
+  if (alt) await page.keyboard.up('Alt');
+  await page.waitForTimeout(250);
+  return guides;
+};
+const idx = 2;
+await dragBy(160);
+const away = (await nodesNow())[idx];
+check('dragging moves a part', Math.abs(away.y - before[idx].y) > 100, `${before[idx].y} → ${away.y}`);
+const guidesSeen = await dragBy(-160 + 3); // lands 3 screen px (under 4 flow px) short of the row
+const back = (await nodesNow())[idx];
+check('a part dropped near the row snaps level with it', back.y === before[idx].y, `${before[idx].y} vs ${back.y}`);
+check('a guide line shows while it lines up', guidesSeen > 0, String(guidesSeen));
+check('the guide goes when the drag ends', (await page.locator('.snap-guide').count()) === 0);
+await dragBy(160);
+await dragBy(-160 + 3, true);
+check('holding Alt places a part freely', (await nodesNow())[idx].y !== before[idx].y);
+
+const comps = page.locator('.react-flow__node-component');
+check('the align bar is hidden for one part', !(await page.locator('.align-bar').isVisible()));
+await comps.nth(1).click({ position: { x: 60, y: 14 } });
+await comps.nth(2).click({ position: { x: 60, y: 14 }, modifiers: ['Shift'] });
+await page.waitForTimeout(200);
+check('selecting two parts shows the align bar', await page.locator('.align-bar').isVisible());
+await page.getByRole('button', { name: /Align tops/ }).click();
+await page.waitForTimeout(200);
+const aligned = await nodesNow();
+check('align tops puts both parts on one line', aligned[1].y === aligned[2].y, `${aligned[1].y} vs ${aligned[2].y}`);
+check('space evenly needs three parts', await page.getByRole('button', { name: 'Space evenly across' }).isDisabled());
+await page.waitForTimeout(400);
+await page.keyboard.press(`${mod}+z`);
+await page.waitForTimeout(300);
+check('Ctrl+Z undoes an align', (await nodesNow())[2].y !== aligned[2].y || (await nodesNow())[1].y !== aligned[1].y);
+
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} failed` : '\nall canvas-feel checks passed');
