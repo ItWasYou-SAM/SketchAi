@@ -214,7 +214,7 @@ export const useStore = create<State>((set, get) => ({
     const src = into ? nodes.find((n) => n.id === into.source) : undefined;
     if (!into || !src || !def.inputs) return get().addComponent(type, fallbackPos);
     const before = new Set(nodes.map((n) => n.id));
-    const at = { x: src.position.x + 330, y: src.position.y };
+    const at = { x: src.position.x + 400, y: src.position.y };
     get().addComponent(type, at);
     const added = get().nodes.find((n) => !before.has(n.id));
     if (!added) return;
@@ -223,7 +223,7 @@ export const useStore = create<State>((set, get) => ({
       // make room: everything to the right on the same row slides over one slot
       nodes: get().nodes.map((n) =>
         n.id !== added.id && n.type === 'component' && !REGISTRY[n.data.type]?.sidecar && n.position.x > src.position.x + 5 && Math.abs(n.position.y - src.position.y) < 200
-          ? { ...n, position: { x: n.position.x + 330, y: n.position.y } }
+          ? { ...n, position: { x: n.position.x + 400, y: n.position.y } }
           : n,
       ),
       edges: [

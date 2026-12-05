@@ -297,8 +297,9 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .tone-warn .lnode-bar span { background: repeating-linear-gradient(-45deg, var(--warn) 0 2px, #ffe8cc 2px 6px); }
 .tone-bad .lnode-bar span { background: repeating-linear-gradient(-45deg, var(--bad) 0 2.5px, #ffe3e3 2.5px 6px); }
 /* new nodes draw themselves in */
-.react-flow__node .lnode { animation: node-in 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-@keyframes node-in { from { opacity: 0; transform: scale(0.8) rotate(-2deg); } }
+.react-flow__node .lnode { animation: node-in 0.3s ease-out both; }
+/* fade only: a scaling entrance makes React Flow measure handles mid-animation and bends connections */
+@keyframes node-in { from { opacity: 0; } }
 
 /* sidecars: beside the request path, count toward readiness */
 .lnode.sidecar { width: 230px; border-style: dashed; box-shadow: 3px 3px 0 var(--ink-3); background: var(--paper); }
@@ -310,21 +311,27 @@ input[type='range']:disabled { cursor: not-allowed; opacity: 0.5; }
 .ready-pillar h4 { font-size: 15px; display: flex; justify-content: space-between; }
 .ready-pillar ul { list-style: none; padding: 0; margin: 4px 0 0; font-size: 13.5px; }
 .ready-pillar li.have { color: var(--good); } .ready-pillar li.miss { color: var(--ink-3); }
-.handle { width: 13px !important; height: 13px !important; background: var(--card) !important; border: 2.5px solid var(--line) !important; }
+.handle { width: 10px !important; height: 10px !important; background: var(--card) !important; border: 2px solid #8d867b !important; transition: transform 0.15s, background 0.15s; }
+/* single in/out handles sit on the title row, so parts in a row connect in straight lines (several outputs keep their spread) */
+.lnode > .react-flow__handle { top: 26px; }
+.lnode:hover .react-flow__handle-left.handle { transform: translate(-50%, -50%) scale(1.4); }
+.lnode:hover .react-flow__handle-right.handle { transform: translate(50%, -50%) scale(1.4); }
 .handle:hover { background: var(--red) !important; }
 .handle-label { position: absolute; left: 15px; top: -9px; font-size: 13px; color: var(--ink); white-space: nowrap; pointer-events: none; background: var(--paper); padding: 0 4px; border-radius: 4px; }
 .note { width: 400px; padding: 12px 14px; background: var(--postit); border: 2px solid var(--line); border-radius: 3px 8px 4px 7px; box-shadow: var(--shadow-sm); font-size: 16px; line-height: 1.45; transform: rotate(-1.2deg); cursor: grab; }
 .note::before { content: ''; position: absolute; top: -12px; left: 45%; width: 70px; height: 22px; background: rgba(210, 200, 170, 0.75); border: 1px solid rgba(0, 0, 0, 0.12); transform: rotate(3deg); }
 
-/* edges */
-.flow-edge { stroke: var(--ink) !important; stroke-width: 2.4 !important; filter: url(#sketchy); }
-.flow-edge.selected { stroke: var(--blue) !important; stroke-width: 3.2 !important; }
-.flow-dots { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 0 14; animation: flow linear infinite; pointer-events: none; }
-@keyframes flow { to { stroke-dashoffset: -28; } }
-.fd-ok { stroke: var(--ink); } .fd-warn { stroke: var(--warn); } .fd-bad { stroke: var(--red); } .fd-idle { stroke: var(--faint); }
-.edge-rate text { font-family: var(--font-heading); font-weight: 700; font-size: 16px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 5px; }
+/* edges: a thin warm-grey line, small dots flowing toward the target, an arrowhead, a monospaced rate */
+:root { --edge: #b6aea2; --dot: #474c55; --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; }
+.flow-edge { stroke: var(--edge) !important; stroke-width: 2.4 !important; stroke-linecap: round; transition: stroke 0.2s; }
+.flow-edge.selected, .react-flow__edge.selected .flow-edge { stroke: var(--blue) !important; stroke-width: 2.8 !important; }
+.flow-arrow { fill: var(--edge) !important; pointer-events: none; transition: fill 0.2s; }
+.flow-arrow.selected, .react-flow__edge.selected .flow-arrow { fill: var(--blue) !important; }
+.flow-dots { fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-dasharray: 0 12; animation: flow 1s linear infinite; pointer-events: none; transition: stroke 0.3s; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.fd-ok { stroke: var(--dot); } .fd-warn { stroke: #d9822b; } .fd-bad { stroke: #e03131; } .fd-idle { stroke: var(--faint); }
+.edge-rate text { font-family: var(--font-mono); font-weight: 500; font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
 .er-bad text { fill: var(--bad); } .er-warn text { fill: var(--warn); }
-.react-flow__edge.selected .flow-edge { stroke: var(--blue) !important; }
 
 /* ------------------------------------------------------------------ report drawer + charts */
 .report { position: absolute; left: 12px; right: 12px; bottom: 12px; max-height: 68%; z-index: 30; display: flex; flex-direction: column; padding: 14px 18px; animation: rise 0.3s ease-out; }

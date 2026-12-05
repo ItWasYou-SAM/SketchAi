@@ -1,5 +1,5 @@
 'use client';
-import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, BackgroundVariant, Controls, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveSim } from '../engine/live';
 import { CATEGORIES, REGISTRY } from '../engine/registry';
@@ -120,13 +120,18 @@ function Canvas() {
         onConnect={onConnect}
         onNodeClick={(_, n) => n.type === 'component' && select(n.id)}
         onPaneClick={() => select(null)}
+        panOnScroll
+        panOnScrollMode={PanOnScrollMode.Free}
+        zoomOnScroll={false}
+        zoomOnPinch
+        zoomOnDoubleClick={false}
         minZoom={0.15}
         maxZoom={1.8}
         className="dark"
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={['Backspace', 'Delete']}
       >
-        <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="rgba(45,45,45,0.22)" />
+        <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="rgba(60,50,30,0.07)" />
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
       {nodes.length === 0 && (
@@ -172,8 +177,9 @@ function Hints() {
         </>
       ) : (
         <>
+          <span>Scroll to pan</span>
+          <span>Pinch or Ctrl+scroll to zoom</span>
           <span>Drag from palette</span>
-          <span>Connect handles left → right</span>
           <span>Space to pause</span>
         </>
       )}
