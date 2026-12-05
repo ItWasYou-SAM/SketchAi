@@ -7,9 +7,17 @@ import './globals.css';
 const heading = Kalam({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-heading', display: 'swap' });
 const body = Patrick_Hand({ subsets: ['latin'], weight: '400', variable: '--font-body', display: 'swap' });
 
+// Link previews need absolute image URLs: set NEXT_PUBLIC_SITE_URL to the production address (Vercel's is used when present)
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
+const TITLE = 'Akriti — learn AI system design from scratch to production';
+const DESCRIPTION = 'Wire retrieval, context, RAG, harnesses and multi-model systems from real parts, run them against live traffic, and save what you build — with numbers grounded in docs, formulas and published benchmarks.';
+
 export const metadata: Metadata = {
-  title: 'Akriti — learn AI system design from scratch to production',
-  description: 'Wire retrieval, context, RAG, harnesses and multi-model systems from real parts, run them against live traffic, and save what you build — with numbers grounded in docs, formulas and published benchmarks.',
+  metadataBase: new URL(SITE),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { title: TITLE, description: DESCRIPTION, siteName: 'Akriti', type: 'website' },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#fdfbf7' };
