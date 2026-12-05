@@ -90,7 +90,7 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
             )}
           </div>
         </div>
-        <Sparkline values={live?.spark ?? []} color={tone === 'bad' ? '#e03131' : tone === 'warn' ? '#c77700' : '#2d2d2d'} />
+        <Sparkline values={live?.spark ?? []} color={tone === 'bad' ? 'var(--bad)' : tone === 'warn' ? 'var(--warn)' : 'var(--ink)'} />
       </div>
       <div className="lnode-bar">{live?.bar !== null && live?.bar !== undefined && <span style={{ width: `${Math.min(100, live.bar * 100)}%` }} />}</div>
       {outs.map((o, i) => (

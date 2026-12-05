@@ -108,6 +108,8 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 
 Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
 
+The sun / moon button beside the tabs switches between the light and dark themes. Until you pick one, the site follows your system setting.
+
 ## 🗺️ The path (Learn)
 
 ```mermaid

@@ -10,9 +10,10 @@ export const VIZ = {
   warning: '#fbb315',
   serious: '#f18a59',
   critical: '#dc3c3d',
-  grid: '#e2dccf',
-  ink2: '#57534e',
-  ink: '#2d2d2d',
+  // theme colours, so charts follow light and dark
+  grid: 'var(--faint)',
+  ink2: 'var(--ink-2)',
+  ink: 'var(--ink)',
 };
 
 function Tooltip({ xPct, y, children }: { xPct: number; y: number; children: ReactNode }) {
@@ -135,8 +136,8 @@ export function TimelineChart({ data, windowS }: { data: { t: number; p50: numbe
         {hover !== null && (
           <>
             <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke={VIZ.ink2} />
-            <circle cx={x(hover)} cy={y(data[hover].p50)} r={4} fill={VIZ.s1} stroke="#ffffff" strokeWidth={2} />
-            <circle cx={x(hover)} cy={y(data[hover].p95)} r={4} fill={VIZ.s2} stroke="#ffffff" strokeWidth={2} />
+            <circle cx={x(hover)} cy={y(data[hover].p50)} r={4} fill={VIZ.s1} stroke="var(--card)" strokeWidth={2} />
+            <circle cx={x(hover)} cy={y(data[hover].p95)} r={4} fill={VIZ.s2} stroke="var(--card)" strokeWidth={2} />
           </>
         )}
         <text x={pad.l} y={H - 6} fill={VIZ.ink2} fontSize="10">

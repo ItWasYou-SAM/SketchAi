@@ -144,7 +144,7 @@ function Canvas() {
         deleteKeyCode={['Backspace', 'Delete']}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
       >
-        <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="rgba(60,50,30,0.07)" />
+        <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
         <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
         <Guides />
       </ReactFlow>
