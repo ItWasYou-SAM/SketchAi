@@ -6,12 +6,18 @@ import { persist } from 'zustand/middleware';
 import { registerComposite, unregisterComposite, type SavedComponent } from './engine/composite';
 import { STAGES } from './engine/curriculum';
 import type { FlowNode } from './store';
-import { hydrateTemplates } from './templates';
+import { hydrateTemplates, type VariantDraft } from './templates';
 
 export interface StageResult {
   at: number;
   values: Record<string, number>;
   passed: boolean;
+}
+
+/** The sandbox's autosave: an edited copy per example (or 'file' for an opened design), and which was open last. */
+export interface SandboxSaves {
+  last: string | null;
+  drafts: Record<string, { name?: string; design: VariantDraft }>;
 }
 
 interface Progress {
@@ -20,12 +26,15 @@ interface Progress {
   cleared: string[];
   drafts: Record<string, { nodes: FlowNode[]; edges: Edge[] }>;
   results: Record<string, StageResult>;
+  sandbox: SandboxSaves;
   addSaved: (c: SavedComponent) => void;
   removeSaved: (id: string) => void;
   clear: (stageId: string) => void;
   saveDraft: (stageId: string, nodes: FlowNode[], edges: Edge[]) => void;
   dropDraft: (stageId: string) => void;
   setResult: (stageId: string, r: StageResult) => void;
+  /** Remember which sandbox example is open; with a design, keep its edits (null drops them). */
+  saveSandbox: (id: string, design?: VariantDraft | null, name?: string) => void;
   reset: () => void;
 }
 
@@ -37,6 +46,7 @@ export const useProgress = create<Progress>()(
       cleared: [],
       drafts: {},
       results: {},
+      sandbox: { last: null, drafts: {} },
       addSaved: (c) => {
         registerComposite(c);
         set({ saved: [...get().saved, c] });
@@ -55,15 +65,27 @@ export const useProgress = create<Progress>()(
         set({ drafts: d });
       },
       setResult: (stageId, r) => set({ results: { ...get().results, [stageId]: r } }),
+      saveSandbox: (id, design, name) => {
+        const drafts = { ...get().sandbox.drafts };
+        if (design) drafts[id] = { design, ...(name ? { name } : {}) };
+        else if (design === null) delete drafts[id];
+        set({ sandbox: { last: id, drafts } });
+      },
       reset: () => {
         for (const s of get().saved) unregisterComposite(s.id);
-        set({ saved: [], cleared: [], drafts: {}, results: {} });
+        set({ saved: [], cleared: [], drafts: {}, results: {}, sandbox: { last: null, drafts: {} } });
       },
     }),
     {
       name: 'aisd-progress-v1',
       skipHydration: true,
-      partialize: (s) => ({ saved: s.saved, cleared: s.cleared, drafts: s.drafts, results: s.results }),
+      partialize: (s) => ({ saved: s.saved, cleared: s.cleared, drafts: s.drafts, results: s.results, sandbox: s.sandbox }),
+      // saves from before the sandbox autosave, or hand-edited ones, get a valid sandbox entry
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Progress>;
+        const sb = p.sandbox && typeof p.sandbox === 'object' && p.sandbox.drafts && typeof p.sandbox.drafts === 'object' ? p.sandbox : current.sandbox;
+        return { ...current, ...p, sandbox: { last: typeof sb.last === 'string' ? sb.last : null, drafts: sb.drafts } };
+      },
     },
   ),
 );

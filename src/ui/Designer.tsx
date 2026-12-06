@@ -19,6 +19,7 @@ import { Stepper } from './Stepper';
 import { PartSearch } from './PartSearch';
 import { ExportMenu } from './ExportMenu';
 import { decodeShare, fromFile, SHARE_KEY } from '../designFile';
+import { autosaveSandbox, openSandbox } from '../sandboxSaves';
 
 const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
@@ -200,6 +201,8 @@ async function openFromHash(): Promise<boolean> {
     return false;
   }
   useStore.getState().loadDesign(r.design, r.name);
+  // it's autosaved from here on, so the link leaves the address: a reload keeps your edits, not the original
+  history.replaceState(null, '', window.location.pathname);
   return true;
 }
 
@@ -215,11 +218,12 @@ function useMode(mode: Mode, stageId?: string, variant?: { tid: string; vid: str
     if (mode === 'stage' && stageId) s.loadStage(stageId);
     else if (mode === 'template' && tid && vid) s.loadVariant(tid, vid);
     else {
-      // a share link (/sandbox#d=…) opens its design; anything else, the usual example
+      // a share link (/sandbox#d=…) opens its design; else the example you were last on, with your saved edits
       let live = true;
       void openFromHash().then((opened) => {
         if (!live) return;
-        if (!opened && useStore.getState().mode !== 'sandbox') useStore.getState().loadTemplate('rag');
+        const last = useProgress.getState().sandbox.last;
+        if (!opened && !(last && openSandbox(last)) && useStore.getState().mode !== 'sandbox') useStore.getState().loadTemplate('rag');
         setReady(true);
       });
       const onHash = () => void openFromHash();
@@ -252,6 +256,10 @@ function useMode(mode: Mode, stageId?: string, variant?: { tid: string; vid: str
       clearTimeout(t);
     };
   }, [mode, tid, vid, ready]);
+  useEffect(() => {
+    if (mode !== 'sandbox' || !ready) return;
+    return autosaveSandbox();
+  }, [mode, ready]);
   useEffect(() => {
     if (mode !== 'stage' || !stageId || !ready) return;
     let t = 0;

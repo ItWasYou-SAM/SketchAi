@@ -13,8 +13,8 @@ export async function openDesignText(text: string, router: ReturnType<typeof use
   const code = await encodeShare(text);
   if (window.location.pathname === '/sandbox') {
     useStore.getState().loadDesign(r.design, r.name);
-    // the address now opens this design, so a reload keeps it
-    history.replaceState(null, '', `/sandbox#${SHARE_KEY}=${code}`);
+    // autosaved from here on; an old share link in the address would reopen the original on reload
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname);
   } else router.push(`/sandbox#${SHARE_KEY}=${code}`);
   return true;
 }

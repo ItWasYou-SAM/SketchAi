@@ -2,6 +2,7 @@
 // blocks), live web search, and complete RAG patterns as single parts for quick comparison.
 import { SRC, type Source } from '../catalog';
 import type { ComponentDef, ParamDef } from '../types';
+import { SERVICE_FAULT_DEFAULTS, serviceFault, serviceFaultParams, serviceSlowdown } from '../faults';
 import { bump, num, spend, str } from '../util';
 import { ragOf } from './primitives';
 
@@ -27,13 +28,17 @@ export const semanticSearch: ComponentDef = {
   sources: [SRC.aisdGuide, SRC.estimate],
   inputs: true,
   outputs: [{ id: 'out' }],
-  params: [TOPK, { key: 'quality', label: 'Embedding tier', kind: 'select', options: [{ value: 'std', label: 'Standard' }, { value: 'pro', label: 'Large model' }] }],
-  defaults: { topK: 10, quality: 'std' },
+  params: [TOPK, { key: 'quality', label: 'Embedding tier', kind: 'select', options: [{ value: 'std', label: 'Standard' }, { value: 'pro', label: 'Large model' }] }, ...serviceFaultParams()],
+  defaults: { topK: 10, quality: 'std', ...SERVICE_FAULT_DEFAULTS },
   subtitle: (p) => `top-${p.topK} · ${p.quality === 'pro' ? 'large' : 'standard'}`,
   process(req, node, ctx) {
+    if (req.rag?.down) return { kind: 'next' }; // search already failed open
+    const fault = serviceFault(req, node, ctx, 'search API');
+    if (fault) return fault;
     const r = ragOf(req);
     const ms = lat(70, ctx);
     spend(req, ctx, node, ms, 0.0004);
+    serviceSlowdown(req, node, ctx, ms);
     r.embedded = true;
     r.embedFailMul = str(node.params, 'quality') === 'pro' ? 0.85 : 1;
     r.dense = { ms, annRecall: 0.985, k: num(node.params, 'topK') };

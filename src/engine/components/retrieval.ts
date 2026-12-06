@@ -1,5 +1,6 @@
 import { SRC } from '../catalog';
 import type { ComponentDef } from '../types';
+import { SERVICE_FAULT_DEFAULTS, serviceFault, serviceFaultParams, serviceSlowdown } from '../faults';
 import { bool, bump, num, spend, str } from '../util';
 import { candidatesK, finalizeRetrieval, ragOf } from './primitives';
 
@@ -42,11 +43,15 @@ export const retriever: ComponentDef = {
     { key: 'index', label: 'Index', kind: 'select', options: [{ value: 'hnsw', label: 'HNSW' }, { value: 'ivf', label: 'IVF-PQ' }, { value: 'flat', label: 'Flat (exact)' }] },
     { key: 'ef', label: 'HNSW ef_search', kind: 'number', min: 8, max: 512, step: 8, log: true },
     { key: 'corpus', label: 'Corpus size (chunks)', kind: 'number', min: 1000, max: 1000000000, step: 1000, log: true },
+    ...serviceFaultParams(),
   ],
-  defaults: { embedding: 'small-api', chunking: 'recursive', chunkSize: 512, topK: 8, hybrid: false, index: 'hnsw', ef: 64, corpus: 2000000 },
+  defaults: { embedding: 'small-api', chunking: 'recursive', chunkSize: 512, topK: 8, hybrid: false, index: 'hnsw', ef: 64, corpus: 2000000, ...SERVICE_FAULT_DEFAULTS },
   subtitle: (p) => `top-${p.topK} · ${p.chunkSize} tok · ${p.hybrid ? 'hybrid' : 'dense'}`,
   process(req, node, ctx) {
     const p = node.params;
+    if (req.rag?.down) return { kind: 'next' }; // search already failed open
+    const fault = serviceFault(req, node, ctx, 'vector DB');
+    if (fault) return fault;
     const emb = EMB[str(p, 'embedding')] ?? EMB['small-api'];
     const corpus = num(p, 'corpus');
     const idx = str(p, 'index');
@@ -67,6 +72,7 @@ export const retriever: ComponentDef = {
     const hybrid = bool(p, 'hybrid');
     if (hybrid) ms = Math.max(ms, 25 + ctx.rng.exp(8)) + 3; // BM25 in parallel + RRF fusion
     spend(req, ctx, node, ms, (req.promptTokens * emb.usdPerMTok) / 1e6);
+    serviceSlowdown(req, node, ctx, ms);
 
     const r = ragOf(req);
     r.chunked = true;
@@ -113,6 +119,7 @@ export const reranker: ComponentDef = {
   process(req, node, ctx) {
     const r = RERANK[str(node.params, 'model')] ?? RERANK['cross-large'];
     const st = req.rag;
+    if (st?.down) return { kind: 'next' }; // search failed open: nothing to rerank
     if (st && !st.finalized) {
       // part-by-part pipeline: record the cut; the outcome is resolved when the context is consumed
       const K = candidatesK(st);

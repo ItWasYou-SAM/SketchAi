@@ -70,6 +70,8 @@ export interface SimRequest {
   promptCache?: { ttlS: number; scope: 'system' | 'system+history' };
   rag?: RagState;
   outageModel?: string; // scenario: this API model suffers an outage window
+  callTimeoutMs?: number; // per-call timeout set by an upstream Retry node
+  breakerCredited?: Set<string>; // Retry nodes already credited with this request's outcome
 
   // retrieval
   ragChunks: number;
@@ -162,10 +164,12 @@ export interface NodeStats {
 export type Outcome =
   | { kind: 'next'; port?: string }
   | { kind: 'stop'; status: SimRequest['status']; reason?: string }
-  | { kind: 'error'; reason: string; retryable: boolean };
+  | { kind: 'error'; reason: string; retryable: boolean; /** if nothing recovers it, continue without this step's result (retrieval failing open) */ degrade?: boolean };
 
 export interface ComponentDef {
   type: string;
+  /** a saved sub-graph that runs its parts one by one (see composite.ts) */
+  composite?: boolean;
   name: string;
   category: Category;
   glyph: string;
@@ -183,6 +187,8 @@ export interface ComponentDef {
   process?: (req: SimRequest, node: NodeInstance, ctx: RunCtx) => Outcome;
   /** Called after a request finishes (ok), for nodes it visited — e.g. cache population. */
   onComplete?: (req: SimRequest, node: NodeInstance, ctx: RunCtx) => void;
+  /** reliability nodes: the calls this node protects succeeded (the request got past its segment) */
+  onCallSuccess?: (req: SimRequest, node: NodeInstance, ctx: RunCtx) => void;
   /** Called once before pass 2 with pass-1 load. */
   prepare?: (node: NodeInstance, ctx: RunCtx) => void;
   /** Reliability nodes: decide what happens when a downstream node errors. */

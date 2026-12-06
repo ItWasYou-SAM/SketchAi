@@ -1254,3 +1254,8 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
   .export-trigger span { display: none; }
   .ex-menu { position: fixed; top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; }
 }
+
+/* sandbox autosave: a quiet "Saved" beside the example's name */
+.crumb-saved { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; padding: 0 2px; }
+.crumb-saved svg { color: oklch(0.55 0.12 150); }
+@media (max-width: 700px) { .crumb-saved { font-size: 0; gap: 0; } .crumb-saved svg { width: 15px; height: 15px; } }

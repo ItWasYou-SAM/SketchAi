@@ -77,7 +77,7 @@ check('the breadcrumb shows that name', (await other.locator('.crumb-select').in
 await other.reload({ waitUntil: 'networkidle' });
 await other.locator('.react-flow__node').first().waitFor();
 await other.waitForTimeout(500);
-check('reloading keeps the shared design', (await shape(other)) === original);
+check('reloading keeps the shared design (autosaved; the link has left the address)', (await shape(other)) === original && !other.url().includes('#'));
 await other.locator('.crumb-select').selectOption('rag');
 await other.waitForTimeout(400);
 check('picking an example leaves it and drops the link from the address', !other.url().includes('#') && (await state(other)).templateId === 'rag');
@@ -129,7 +129,11 @@ await openMenu();
 await page.locator('.ex-menu input[type=file]').setInputFiles(filePath);
 await page.waitForTimeout(800);
 check('Open design file brings the same design back', (await shape(page)) === original);
-check('and the address now opens it too', /#d=/.test(page.url()));
+await page.waitForTimeout(800); // autosave
+await page.reload({ waitUntil: 'networkidle' });
+await page.locator('.react-flow__node').first().waitFor();
+await page.waitForTimeout(500);
+check('and it’s still there after a reload (autosaved)', (await shape(page)) === original);
 
 const junk = `${TMP}/sketch-ai-e2e-junk.aisd`;
 writeFileSync(junk, '{"not":"a design"}');
@@ -145,7 +149,7 @@ await st.goto(`${BASE}/stage/retrieval`, { waitUntil: 'networkidle' });
 await st.locator('.react-flow__node').first().waitFor();
 await openMenu(st);
 await st.locator('.ex-menu input[type=file]').setInputFiles(filePath);
-await st.waitForURL(/\/sandbox#d=/, { timeout: 20000 });
+await st.waitForURL(/\/sandbox/, { timeout: 20000 });
 await st.locator('.react-flow__node').first().waitFor();
 await st.waitForTimeout(800);
 check('opening a file from a Learn stage moves to the Sandbox with it', (await shape(st)) === original);
