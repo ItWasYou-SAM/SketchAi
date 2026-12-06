@@ -1,3 +1,4 @@
+import { Analytics } from '@vercel/analytics/next';
 import type { Metadata, Viewport } from 'next';
 import { Kalam, Patrick_Hand } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -46,6 +47,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </filter>
         </svg>
         {children}
+        {/* page views via Vercel Analytics: no cookies; turn it on in the Vercel project's Analytics tab */}
+        <Analytics />
       </body>
     </html>
   );

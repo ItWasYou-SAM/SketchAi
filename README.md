@@ -216,7 +216,7 @@ npm run dev            # → http://localhost:3000
 |---|---|
 | `npm run check` | types + template checks + every stage passable + starter smoke tests + gradient check |
 | `npm run check:templates` | templates run like inline graphs, nest, swap, migrate and round-trip |
-| `npm run check:e2e` | drives the real UI (dev server on port 5318): build, vary, nest, swap, reload |
+| `npm run check:e2e` | drives the real UI (set `AISD_URL`, default http://localhost:3000): templates, lab, canvas feel, dark theme, phones and tablets, layout at six widths |
 | `npm run check:stages` | reference solution per stage, starter-fails check, ablation lessons |
 | `npm run check:families` | compares variants inside a family on identical traffic |
 | `npm run build` | production build (all routes prerendered) |
@@ -240,6 +240,12 @@ npm run video:cinematic     # capture → voice → edit  ⇒  media/deepseek-ha
 </details>
 
 ---
+
+### Deploying
+
+- **Link previews:** set `NEXT_PUBLIC_SITE_URL` to the site's address so preview images get absolute URLs. This isn't needed on Vercel, which provides the address itself.
+- **Analytics:** turn on **Analytics** in the Vercel project dashboard. The `<Analytics />` component in `src/app/layout.tsx` then reports page views, with no cookies. Off Vercel, nothing is sent.
+- **Preview card:** after a visual change, regenerate it with `AISD_URL=http://localhost:3000 npx tsx scripts/og-image.ts`.
 
 ## 🗂️ Project structure
 

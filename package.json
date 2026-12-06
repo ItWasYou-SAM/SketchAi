@@ -26,6 +26,7 @@
     "audit:layout": "tsx scripts/layout-audit.ts"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@xyflow/react": "^13.0.3",
     "lucide-react": "^1.85.0",
     "next": "^16.4.6",

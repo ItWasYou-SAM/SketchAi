@@ -2,7 +2,7 @@
 
 Starting point: production (`origin/main`, a5eeea6). On 2026-12-04 the `export` branch was reset to it, discarding 25 unpushed commits with no backup.
 
-## Status — 2026-12-05 (end of day)
+## Status — 2026-12-06
 
 All work is on the local `export` branch, committed, **not pushed** (nothing is in production yet).
 
@@ -13,7 +13,7 @@ All work is on the local `export` branch, committed, **not pushed** (nothing is 
 | 3 | Mobile accessible (phones and tablets) | Done; see the note below | last commit of the day |
 | 4 | Logo (Akriti face mark, favicon, Apple icon, name "Akriti") | Done; **confirm you have the rights to the image** | b23381e |
 | 5 | Link preview image + Open Graph / Twitter tags | Done; set `NEXT_PUBLIC_SITE_URL` to the production address when deploying | fa6f700 |
-| 6 | Website analytics | **Not started: needs your choice of provider** (e.g. Vercel Analytics, Plausible, Umami self-hosted) | — |
+| 6 | Website analytics: Vercel Analytics (no cookies) | Done; **turn on Analytics in the Vercel project dashboard** | see git log |
 | 7 | Alignment: page layout at all widths, stages laid out in columns, snapping guides, align/distribute bar | Done | 6c859f8, 45d6c50 |
 | 8 | Lines background (square grid) | Done | f507f7e |
 | 9 | Proper dark theme (whole app, follows the system until chosen) | Done | 32c6f3c |
@@ -26,9 +26,8 @@ All work is on the local `export` branch, committed, **not pushed** (nothing is 
 
 ### Next session
 
-1. Decide on analytics (item 6) and add it.
-2. Review the branch (a whole-branch code review), then push and open a PR to `main` when you're happy.
-3. Optional polish:
+1. Review the branch (a whole-branch code review), then push and open a PR to `main` when you're happy.
+2. Optional polish:
    - Section colours could also tint the parts inside.
    - Notes could get a font-size option.
    - The phone tab row could get a menu instead of scrolling.
