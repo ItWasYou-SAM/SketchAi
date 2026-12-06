@@ -2,7 +2,7 @@
    Akriti — calm, warm and quiet (after breakscale.tech and well-structured-queries)
    Warm sand page, soft off-white cards, 1px low-contrast borders, soft shadows, one coral accent.
    Inter for the interface, JetBrains Mono for numbers, Kalam only for handwritten canvas notes.
-   Text keeps at least 4.5:1 contrast; only the edges are quiet.
+   One light theme. Text keeps at least 4.5:1 contrast; only the edges are quiet.
    ===================================================================== */
 :root {
   --paper: #f6f3ee;
@@ -451,7 +451,7 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .lede { font-size: 20px; max-width: 640px; margin: 14px 0 18px; }
 .cover-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .cover-art { position: relative; transform: rotate(1.5deg); }
-.doodle { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--wobble); box-shadow: var(--shadow); padding: 22px 12px 12px; filter: url(#sketchy); }
+.doodle { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--wobble); box-shadow: var(--shadow); padding: 22px 12px 12px; }
 .doodle rect { fill: var(--postit); stroke: var(--ink); stroke-width: 2.4; }
 .doodle path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-dasharray: 2 6; stroke-linecap: round; }
 .doodle text { font-family: var(--font-heading); font-size: 15px; text-anchor: middle; fill: var(--ink); }
@@ -523,7 +523,7 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .grid2 input, .grid2 select { width: 100%; }
 .arch-builder { display: flex; flex-direction: column; gap: 8px; }
-.block-diagram { width: 100%; filter: url(#sketchy); }
+.block-diagram { width: 100%; }
 .bd-residual { stroke: var(--red); stroke-width: 3; fill: none; stroke-dasharray: 6 8; animation: dash 1.2s linear infinite; }
 .bd-wire { stroke: var(--ink); stroke-width: 2; fill: none; stroke-dasharray: 4 5; animation: dash 1.6s linear infinite; }
 @keyframes dash { to { stroke-dashoffset: -28; } }
@@ -680,52 +680,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .align-group { border-left: 2px dashed var(--faint); margin-left: 4px; padding-left: 4px; }
 @keyframes fade-up { from { opacity: 0; transform: translate(-50%, 6px); } }
 
-/* ---------------------------------------------------------------- dark theme
-   Chalk on slate (#111827): the same hand-drawn language, light pencil lines on dark paper, shadows stay dark. */
-[data-theme='dark'] {
-  color-scheme: dark;
-  --paper: #111827;
-  --paper-2: #151d2c;
-  --card: #182131;
-  --ink: #e5e8ee;
-  --ink-2: #b4bbc7;
-  --ink-3: #8e97a5;
-  --line: #263043;
-  --faint: #222b3c;
-  --red: #e8795c;
-  --red-ink: #f09a80;
-  --red-hover: #ee8b70;
-  --blue: #8fb3ea;
-  --postit: #2b2a22;
-  --good: #6cc58a;
-  --warn: #e0a456;
-  --bad: #ef7f72;
-  --on-accent: #111827;
-  --tint-bad: #2a1c22;
-  --tint-good: #16271f;
-  --tint-warn: #2a2219;
-  --purple: #b7a2ec;
-  --handle: #5b6474;
-  --glass: rgba(17, 24, 39, 0.85);
-  --dot-grid: rgba(229, 232, 238, 0.06);
-  --grid-line: rgba(229, 232, 238, 0.04);
-  --shadow-color: #020617;
-  --shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 10px 28px -14px rgba(0, 0, 0, 0.6);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --edge: #465166;
-  --dot: #c9d0db;
-}
-[data-theme='dark'] .sec-grey { --sec-fill: rgba(243, 244, 246, 0.04); --sec-line: #4b5563; --sec-ink: #9ca3af; }
-[data-theme='dark'] .sec-blue { --sec-fill: rgba(134, 177, 242, 0.07); --sec-line: #4a6a99; --sec-ink: #9cc0f5; }
-[data-theme='dark'] .sec-green { --sec-fill: rgba(105, 219, 124, 0.06); --sec-line: #3f7550; --sec-ink: #8be19c; }
-[data-theme='dark'] .sec-amber { --sec-fill: rgba(255, 169, 77, 0.07); --sec-line: #8a5f2e; --sec-ink: #ffbf75; }
-[data-theme='dark'] .sec-red { --sec-fill: rgba(255, 107, 107, 0.06); --sec-line: #8a3d3d; --sec-ink: #ff9b9b; }
-[data-theme='dark'] .sec-purple { --sec-fill: rgba(195, 166, 255, 0.06); --sec-line: #6650a0; --sec-ink: #c9b3ff; }
-[data-theme='dark'] .bd-norm rect { fill: #3a3150; } [data-theme='dark'] .bd-attn rect { fill: #233650; } [data-theme='dark'] .bd-ffn rect { fill: #4a3520; }
-[data-theme='dark'] .hbar-fill { background: repeating-linear-gradient(-45deg, #4c95e8 0 3px, #24466e 3px 6px); }
-[data-theme='dark'] .logo { border-color: var(--line); }
-.theme-toggle { margin-left: 2px; }
-
 /* ---------------------------------------------------------------- phones and tablets (touch layout)
    The canvas gets the screen: one-row top bar with scrolling tabs, a trimmed stats bar, panels as bottom
    sheets, pinch to zoom instead of zoom buttons. Breakpoint shared with isCompact() in store.ts. */
@@ -783,20 +737,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .tabs a { gap: 6px; }
 .tabs a.active { background: var(--red); color: var(--on-accent); border-radius: 11px; }
 .tabs a.active:hover { background: var(--red-hover); color: var(--on-accent); }
-
-/* appearance menu */
-.appearance { position: relative; }
-.appearance-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 270px; padding: 12px 14px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
-.ap-label { font-family: var(--font-heading); font-weight: 700; font-size: 14px; color: var(--ink-2); text-transform: capitalize; }
-.ap-seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.ap-seg button { flex: 1; min-height: 36px; border: 0; background: var(--card); cursor: pointer; font-size: 15px; }
-.ap-seg button + button { border-left: 1px solid var(--line); }
-.ap-seg button.on { background: var(--postit); font-weight: 700; }
-.ap-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.ap-swatch { aspect-ratio: 1; min-width: 32px; min-height: 32px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
-[data-theme='dark'] .ap-swatch { color: #f3f4f6; }
-.ap-swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--red); }
-.ap-note { margin: 0; font-size: 13px; color: var(--ink-3); }
 
 /* shell */
 .stage.shell { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; overflow: hidden; }
@@ -893,11 +833,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
   --k-l-line: 0.6; --k-c-line: 0.125;
   --k-l-ink: 0.43; --k-c-ink: 0.075;
 }
-[data-theme='dark'] {
-  --k-l-tint: 0.29; --k-c-tint: 0.035;
-  --k-l-line: 0.66; --k-c-line: 0.12;
-  --k-l-ink: 0.84; --k-c-ink: 0.075;
-}
 [style*='--h'] {
   --k-tint: oklch(var(--k-l-tint) var(--k-c-tint) var(--h));
   --k-line: oklch(var(--k-l-line) var(--k-c-line) var(--h));
@@ -961,7 +896,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .lnode .spark { grid-area: spark; }
 .lnode-line { grid-area: line; justify-content: space-between; min-width: 0; overflow: hidden; }
 .lnode-line > span { overflow: hidden; text-overflow: ellipsis; }
-
 
 /* =====================================================================
    Calm pass: quiet edges, soft depth, one accent. Overrides the hand-drawn primitives above.
@@ -1034,14 +968,6 @@ input[type='range'] { accent-color: var(--red); }
 /* handwriting stays for notes on the canvas */
 .note { font-family: var(--font-hand), 'Kalam', cursive; }
 
-/* appearance menu */
-.ap-seg { border-width: 1px; border-color: var(--line); border-radius: var(--radius-sm); }
-.ap-seg button + button { border-left-width: 1px; border-color: var(--line); }
-.ap-seg button { font-size: 13.5px; }
-.ap-seg button.on { background: color-mix(in srgb, var(--red) 12%, var(--card)); color: var(--red-ink); font-weight: 600; }
-.ap-label { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; }
-.ap-swatch { border-width: 1px; border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
-
 /* calm pass: pages (hero, path cards, lab diagrams) */
 .cover h1 { font-weight: 700; letter-spacing: -0.03em; }
 .kicker { font-size: 15px; color: var(--ink-3); }
@@ -1074,14 +1000,12 @@ input[type='range'] { accent-color: var(--red); }
 .bd-residual { stroke-width: 1.6; }
 .bd-add { stroke: var(--line); stroke-width: 1.2; }
 .bd-norm rect { fill: oklch(0.958 0.021 295); } .bd-attn rect { fill: oklch(0.958 0.021 232); } .bd-ffn rect { fill: oklch(0.958 0.021 68); }
-[data-theme='dark'] .bd-norm rect { fill: oklch(0.29 0.035 295); } [data-theme='dark'] .bd-attn rect { fill: oklch(0.29 0.035 232); } [data-theme='dark'] .bd-ffn rect { fill: oklch(0.29 0.035 68); }
 .flow-times { font-family: var(--font-mono); font-size: 11.5px; }
 .lab-problems, .run-panel { border-width: 1px; }
 .sp-badge { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; border-width: 1px; border-radius: 7px; }
 .wf-bar { border-right-width: 1px; }
 .lnode-bar span { background: var(--k-line); }
 .hbar-fill { background: color-mix(in srgb, var(--blue) 70%, transparent); }
-[data-theme='dark'] .hbar-fill { background: color-mix(in srgb, var(--blue) 60%, transparent); }
 
 /* =====================================================================
    Part card: a pastel window. Tinted title bar with three window dots (the first shows health), a lighter body
@@ -1089,7 +1013,6 @@ input[type='range'] { accent-color: var(--red); }
    part's hue, so every kind is its own soft colour.
    ===================================================================== */
 :root { --k-l-bar: 0.915; --k-c-bar: 0.05; --k-l-body: 0.982; --k-c-body: 0.01; --k-l-edge: 0.66; --k-c-edge: 0.07; }
-[data-theme='dark'] { --k-l-bar: 0.34; --k-c-bar: 0.05; --k-l-body: 0.235; --k-c-body: 0.02; --k-l-edge: 0.5; --k-c-edge: 0.06; }
 [style*='--h'] {
   --k-bar: oklch(var(--k-l-bar) var(--k-c-bar) var(--h));
   --k-body: oklch(var(--k-l-body) var(--k-c-body) var(--h));

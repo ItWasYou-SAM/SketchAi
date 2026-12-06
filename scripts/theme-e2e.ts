@@ -1,4 +1,4 @@
-// Dark theme: follows the system until chosen, the toggle is remembered, no light patches or unreadable text.
+// One light theme: the same light page whatever the system prefers or was saved before, and readable text on every page.
 //   npx next dev   then   AISD_URL=http://localhost:3000 npx tsx scripts/theme-e2e.ts
 import { chromium, type Page } from 'playwright-core';
 
@@ -16,7 +16,6 @@ const open = async (scheme: 'light' | 'dark') => {
   await page.addInitScript('window.__name = (f) => f');
   return page;
 };
-const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'));
 
 /** Visible elements that paint a light background, and text that reads poorly against what is behind it. */
 const audit = (p: Page, dark: boolean) =>
@@ -61,69 +60,27 @@ const audit = (p: Page, dark: boolean) =>
     return { light: [...new Set(light)].slice(0, 8), poor: [...new Set(poor)].slice(0, 8), bodyLum: lum(rgb(getComputedStyle(document.body).backgroundColor)) };
   }, dark);
 
-// ------------------------------------------------------------------ follows the system, then the toggle
-{
-  const p = await open('light');
-  await p.goto(`${BASE}/sandbox`, { waitUntil: 'networkidle' });
-  check('a light system gets the light theme', (await theme(p)) === 'light');
-  await p.context().close();
-}
+// ------------------------------------------------------------------ one light theme for everyone
 {
   const p = await open('dark');
+  await p.addInitScript("try { localStorage.setItem('akriti-theme', 'dark'); localStorage.setItem('akriti-bg', JSON.stringify({ light: 'mint' })); } catch {}");
   await p.goto(`${BASE}/sandbox`, { waitUntil: 'networkidle' });
-  check('a dark system gets the dark theme', (await theme(p)) === 'dark');
-  const html = await (await p.request.get(`${BASE}/sandbox`)).text();
-  check('the theme is set by a script in the head, before the page paints', /<head>[\s\S]*data-theme[\s\S]*<\/head>/.test(html));
-  const toggle = p.getByRole('button', { name: /light theme|dark theme/i });
-  check('the top bar has a theme toggle', (await toggle.count()) > 0);
-  await toggle.first().click();
-  check('the toggle switches the theme', (await theme(p)) === 'light');
-  await p.reload({ waitUntil: 'networkidle' });
-  check('the choice is remembered over the system setting', (await theme(p)) === 'light');
-  await p.getByRole('button', { name: /light theme|dark theme/i }).first().click();
-  check('and can be switched back', (await theme(p)) === 'dark');
+  const bg = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  check('a dark-mode system, or a theme saved earlier, still gets the light page', bg === 'rgb(246, 243, 238)', bg);
+  check('there is no theme toggle or appearance menu', (await p.getByRole('button', { name: /theme|appearance/i }).count()) === 0);
   await p.context().close();
 }
 
-// ------------------------------------------------------------------ every page, both themes
-for (const scheme of ['dark', 'light'] as const) {
-  const p = await open(scheme);
+// ------------------------------------------------------------------ every page: readable text
+{
+  const p = await open('light');
   for (const path of PAGES) {
     await p.goto(BASE + path, { waitUntil: 'networkidle' });
     await p.waitForTimeout(900);
-    const r = await audit(p, scheme === 'dark');
-    if (scheme === 'dark') {
-      check(`dark ${path}: the page is dark`, r.bodyLum < 0.05, String(r.bodyLum));
-      check(`dark ${path}: no light patches`, r.light.length === 0, r.light.join(' | '));
-    }
-    check(`${scheme} ${path}: text is readable`, r.poor.length === 0, r.poor.join(' | '));
+    const r = await audit(p, false);
+    check(`${path}: text is readable`, r.poor.length === 0, r.poor.join(' | '));
   }
   await p.context().close();
-}
-
-// ------------------------------------------------------------------ appearance menu: background colour per theme
-{
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
-  const p = await ctx.newPage();
-  await p.addInitScript('window.__name = (f) => f');
-  await p.goto(`${BASE}/sandbox`, { waitUntil: 'networkidle' });
-  const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  const start = await bg();
-  await p.getByRole('button', { name: 'Appearance' }).click();
-  await p.getByRole('radio', { name: 'Mint' }).click();
-  check('picking a background colour repaints the page', (await bg()) === 'rgb(239, 250, 243)', await bg());
-  await p.reload({ waitUntil: 'networkidle' });
-  check('the background colour survives a reload', (await bg()) === 'rgb(239, 250, 243)', await bg());
-  await p.getByRole('button', { name: 'Appearance' }).click();
-  await p.getByRole('radio', { name: 'Dark' }).click();
-  check('each theme keeps its own background (dark is its default)', (await bg()) === 'rgb(17, 24, 39)', await bg());
-  await p.getByRole('radio', { name: 'Light' }).click();
-  check('switching back brings the chosen light background', (await bg()) === 'rgb(239, 250, 243)', await bg());
-  await p.getByRole('radio', { name: 'Paper' }).click();
-  check('choosing the default background resets it', (await bg()) === start, `${await bg()} vs ${start}`);
-  await p.keyboard.press('Escape');
-  check('Escape closes the menu', !(await p.getByRole('dialog', { name: 'Appearance' }).isVisible()));
-  await ctx.close();
 }
 
 await browser.close();

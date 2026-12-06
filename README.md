@@ -110,7 +110,7 @@ Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the fie
 
 On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts palette, part settings and stage brief open as sheets from the bottom.
 
-The sun / moon button beside the tabs switches between the light and dark themes. Until you pick one, the site follows your system setting.
+Akriti has one calm light theme: warm sand surfaces, soft hairline edges and one coral accent.
 
 ## 🗺️ The path (Learn)
 
@@ -216,7 +216,7 @@ npm run dev            # → http://localhost:3000
 |---|---|
 | `npm run check` | types + template checks + every stage passable + starter smoke tests + gradient check |
 | `npm run check:templates` | templates run like inline graphs, nest, swap, migrate and round-trip |
-| `npm run check:e2e` | drives the real UI (set `AISD_URL`, default http://localhost:3000): templates, lab, canvas feel, dark theme, phones and tablets, layout at six widths |
+| `npm run check:e2e` | drives the real UI (set `AISD_URL`, default http://localhost:3000): templates, lab, canvas feel, readable text on every page, phones and tablets, layout at six widths |
 | `npm run check:stages` | reference solution per stage, starter-fails check, ablation lessons |
 | `npm run check:families` | compares variants inside a family on identical traffic |
 | `npm run build` | production build (all routes prerendered) |

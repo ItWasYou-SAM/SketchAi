@@ -16,13 +16,21 @@ All work is on the local `export` branch, committed, **not pushed** (nothing is 
 | 6 | Website analytics: Vercel Analytics (no cookies) | Done; **turn on Analytics in the Vercel project dashboard** | see git log |
 | 7 | Alignment: page layout at all widths, stages laid out in columns, snapping guides, align/distribute bar | Done | 6c859f8, 45d6c50 |
 | 8 | Lines background (square grid) | Done | f507f7e |
-| 9 | Proper dark theme (whole app, follows the system until chosen) | Done | 32c6f3c |
+| 9 | Dark theme | Built (32c6f3c), then dropped on 2026-12-06 at your request: one calm light theme only | — |
 | 10 | Breakscale-style connections; notes and sections | Done | f507f7e, b0a3041 |
 
 ### Tests
 
 - `npm run check`: unit checks, including editing, layout, align and notes.
 - `npm run check:e2e`: browser checks, needing the dev server on :3000. Runs templates, lab, canvas-feel, theme and mobile, plus the layout audit across 6 widths.
+
+### Since then (2026-12-06, branch `layout-wsq`)
+
+- Layout after well-structured-queries: full-width app bar, live numbers in a slim top bar, the canvas as one full-width card with a breadcrumb, control pill and step bar; the guide folds into the step bar; part settings float on the right while a part is selected.
+- Calm redesign (ui-ux-pro-max, after breakscale.tech and well-structured-queries): 1px soft edges, warm sand surfaces, Inter + JetBrains Mono, one coral accent; handwriting only for canvas notes.
+- Part cards: pastel windows in each part's own hue (title bar with window dots, ruled body, sticker icon).
+- Opening zoom never below 75% on wide screens, so card text stays readable.
+- One light theme only: the dark theme, theme toggle and background options were removed.
 
 ### Next session
 

@@ -1,5 +1,4 @@
 import { Analytics } from '@vercel/analytics/next';
-import { HEAD_SCRIPT } from '../ui/appearance';
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono, Kalam } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -27,27 +26,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f3ee' },
-    { media: '(prefers-color-scheme: dark)', color: '#111827' },
-  ],
+  themeColor: '#f6f3ee',
 };
-
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="light" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
-      <head>
-        {/* the saved theme, else the system's, set before the first paint so dark mode never flashes light */}
-        <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
-      </head>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${hand.variable}`}>
       <body>
-        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
-          <filter id="sketchy">
-            <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </svg>
         {children}
         {/* page views via Vercel Analytics: no cookies; turn it on in the Vercel project's Analytics tab */}
         <Analytics />

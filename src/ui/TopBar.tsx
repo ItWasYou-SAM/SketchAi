@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { BookOpen, Boxes, Cpu, LayoutTemplate, Library as LibraryIcon, type LucideIcon } from 'lucide-react';
-import { AppearanceMenu, ThemeToggle } from './ThemeToggle';
 
 const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
   { href: '/', label: 'Templates', Icon: LayoutTemplate, match: (p) => p === '/' || p.startsWith('/templates') },
@@ -40,16 +39,12 @@ export function Brand() {
   );
 }
 
-/** Full-width bar across the top of every page: brand and tabs, then appearance controls on the right. */
+/** Full-width bar across the top of every page: brand and tabs. */
 export function AppBar({ children }: { children?: ReactNode }) {
   return (
     <header className="appbar">
       <Brand />
       {children}
-      <div className="appbar-right">
-        <AppearanceMenu />
-        <ThemeToggle />
-      </div>
     </header>
   );
 }
