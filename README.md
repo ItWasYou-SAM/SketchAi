@@ -96,6 +96,7 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 | Pinch (Ctrl+scroll) | Zoom |
 | Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | Undo · redo (a whole drag is one step) |
 | Ctrl+C · Ctrl+X · Ctrl+V | Copy, cut, paste the selected parts and the wires between them |
+| Share button (top of the canvas) | **Copy share link** (the design rides in the link itself; nothing is uploaded), **Download image** (the whole design as a sharp PNG), **Save design file** (`.aisd`) or **Open design file** (opens in the Sandbox) |
 | Ctrl+K | Search parts: type to filter, read what each part does, ↑/↓ and Enter to add it (or click the search bar under the live numbers) |
 | Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
 | Drag a part | Snaps into line with nearby parts (red guide); hold Alt to place it freely |
@@ -104,6 +105,8 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 | Section button (bottom right) | Draw a named, coloured area; with parts selected it wraps them, and dragging it by its name moves them along |
 | Delete / Backspace | Remove the selection |
 | Esc · Space | Clear the selection · pause / resume the simulation |
+
+A `.aisd` file is plain JSON: `{ "format": "sketch-ai-design", "version": 1, "name", "savedAt", "design": { "nodes", "edges", "annotations" } }`, the same shape templates save (parts with their settings and positions, wires, notes and sections). A share link is that file compressed into the address after `#d=`. Parts saved only in your own browser (your templates) can't travel in a file or link yet; opening one elsewhere names the missing parts.
 
 Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
 

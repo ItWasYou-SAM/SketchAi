@@ -137,7 +137,7 @@ export function ControlPill() {
 
 /** Top-left of the canvas: the parts drawer toggle and where you are (with the example picker in the sandbox). */
 export function Crumb() {
-  const { templateId, loadTemplate, mode, stageId, loadStage, paletteOpen, setPaletteOpen, editing } = useStore();
+  const { templateId, designName, loadTemplate, mode, stageId, loadStage, paletteOpen, setPaletteOpen, editing } = useStore();
   const dropDraft = useProgress((s) => s.dropDraft);
   const tpl = TEMPLATES.find((t) => t.id === templateId);
   const stage = STAGES.find((s) => s.id === stageId);
@@ -179,7 +179,18 @@ export function Crumb() {
         <>
           <span className="crumb-up">Sandbox</span>
           <ChevronRight size={14} aria-hidden="true" className="crumb-sep" />
-          <select value={templateId} onChange={(e) => loadTemplate(e.target.value)} title={tpl?.blurb} aria-label="Example design" className="crumb-select">
+          <select
+            value={templateId}
+            onChange={(e) => {
+              // picking an example leaves the shared or opened design: drop its link from the address
+              if (window.location.hash) history.replaceState(null, '', window.location.pathname);
+              loadTemplate(e.target.value);
+            }}
+            title={templateId === 'file' ? 'Opened from a file or share link' : tpl?.blurb}
+            aria-label="Example design"
+            className="crumb-select"
+          >
+            {templateId === 'file' && <option value="file">{designName || 'Opened design'}</option>}
             {TEMPLATES.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
