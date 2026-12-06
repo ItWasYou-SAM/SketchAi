@@ -98,6 +98,7 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 | Pinch (Ctrl+scroll) | Zoom |
 | Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | Undo · redo (a whole drag is one step) |
 | Ctrl+C · Ctrl+X · Ctrl+V | Copy, cut, paste the selected parts and the wires between them |
+| Ctrl+K | Search parts: type to filter, read what each part does, ↑/↓ and Enter to add it (or click the search bar under the live numbers) |
 | Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
 | Drag a part | Snaps into line with nearby parts (red guide); hold Alt to place it freely |
 | Shift+click · Shift+drag | Add to the selection · select with a box; two or more parts show the align bar |
@@ -108,7 +109,7 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 
 Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
 
-On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts palette, part settings and stage brief open as sheets from the bottom.
+On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts drawer, part settings and the guide open over the canvas.
 
 Akriti has one calm light theme: warm sand surfaces, soft hairline edges and one coral accent.
 
@@ -271,12 +272,14 @@ scripts/                 checks, family comparisons, video pipeline
 
 ## 🎨 Design
 
-A hand-drawn notebook on purpose — system design should feel like sketching on a whiteboard, not filling in a form. Kalam + Patrick Hand, warm paper, pencil ink, wobbly borders, hard offset shadows, post-its and comic panels. Accessible underneath: visible focus rings, keyboard alternatives to drag-and-drop, reduced-motion support, and every icon labelled.
+Calm and quiet on purpose, after [breakscale](https://breakscale.tech) and [well-structured-queries](https://well-structured-queries.vercel.app): a warm sand page, off-white cards, 1px soft edges, one coral accent, Inter for the interface and JetBrains Mono for numbers. Parts are pastel windows in their own colours; handwriting is kept for notes on the canvas. Accessible underneath: text at 4.5:1 or better, visible focus rings, keyboard alternatives to drag-and-drop, reduced-motion support, and every icon labelled.
+
+The part search panel's layout is ported from the Search Modal in [VengeanceUI](https://github.com/Ashutoshx7/VengeanceUI) (MIT, © Ashutoshx7), rebuilt in this project's own CSS.
 
 ---
 
 <div align="center">
 
-<sub>Private preview · built with care, one sketch at a time ✏️</sub>
+<sub>Private preview · built with care</sub>
 
 </div>

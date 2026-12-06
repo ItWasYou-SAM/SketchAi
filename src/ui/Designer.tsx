@@ -16,6 +16,7 @@ import { NoteNode, SectionNode } from './CanvasNotes';
 import { Results } from './Results';
 import { AppBar } from './TopBar';
 import { Stepper } from './Stepper';
+import { PartSearch } from './PartSearch';
 
 const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
@@ -329,7 +330,11 @@ function DesignerInner({ mode }: { mode: Mode }) {
         <LiveCard />
         <main className="canvas-card">
           <Canvas />
-          <Crumb />
+          {/* where you are, and the part search beside it */}
+          <div className="canvas-top">
+            <Crumb />
+            <PartSearch />
+          </div>
           <Hints />
           <Library />
           <Inspector />

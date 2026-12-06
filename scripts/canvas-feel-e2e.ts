@@ -124,7 +124,7 @@ type N = { id: string; type: string; position: { x: number; y: number }; selecte
 const nodesNow = () => page.evaluate(() => (window as unknown as { __aisd: { useStore: { getState: () => { nodes: N[] } } } }).__aisd.useStore.getState().nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, x: n.position.x, y: n.position.y })));
 await page.evaluate(() => (window as unknown as W).__aisdRf.setViewport({ x: 60, y: 260, zoom: 0.8 }));
 await page.waitForTimeout(400);
-await page.mouse.click(900, 160); // empty canvas, top right: clears the selection
+{ const c = (await page.locator('.canvas-card').boundingBox())!; await page.mouse.click(c.x + c.width - 80, c.y + 90); } // empty canvas, top right: clears the selection
 const before = await nodesNow();
 const target = page.locator('.react-flow__node-component').nth(2);
 const grab = async () => { const b = (await target.boundingBox())!; return { x: b.x + 90, y: b.y + 12 }; };

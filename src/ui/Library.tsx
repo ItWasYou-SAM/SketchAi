@@ -39,7 +39,20 @@ export function useAvailable(): ComponentDef[] {
   }, [mode, stageId, saved, editing, templates]);
 }
 
-const isTemplatePart = (c: ComponentDef) => !!c.family?.startsWith('tpl:');
+/** Adds a part to the design (after the selected part, else before the output) and glides the camera to it. */
+export function useAddPart() {
+  const append = useStore((s) => s.appendComponent);
+  const { screenToFlowPosition, setCenter, getZoom } = useReactFlow();
+  return (type: string) => {
+    append(type, screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
+    // follow the build: glide the camera to the part just added
+    const st = useStore.getState();
+    const n = st.nodes.find((x) => x.id === st.selected);
+    if (n) setCenter(n.position.x + 125, n.position.y + 60, { zoom: Math.max(0.75, getZoom()), duration: 450 });
+  };
+}
+
+export const isTemplatePart = (c: ComponentDef) => !!c.family?.startsWith('tpl:');
 
 /** Variants of the same family that are available right now (for the in-node switcher). */
 export function useSiblings(def: ComponentDef | undefined): ComponentDef[] {
@@ -64,15 +77,7 @@ export function Library() {
   const setOpen = useStore((s) => s.setPaletteOpen);
   const mode = useStore((s) => s.mode);
   const available = useAvailable();
-  const append = useStore((s) => s.appendComponent);
-  const { screenToFlowPosition, setCenter, getZoom } = useReactFlow();
-  const add = (type: string) => {
-    append(type, screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
-    // follow the build: glide the camera to the part just added
-    const st = useStore.getState();
-    const n = st.nodes.find((x) => x.id === st.selected);
-    if (n) setCenter(n.position.x + 136, n.position.y + 60, { zoom: Math.max(0.7, getZoom()), duration: 450 });
-  };
+  const add = useAddPart();
   const searching = q.trim().length > 0;
   // your own templates start open; built-in families start closed
   const isOpen = (g: Group) => searching || !!g.flat || (open[g.key] ?? isTemplatePart(g.items[0]));
