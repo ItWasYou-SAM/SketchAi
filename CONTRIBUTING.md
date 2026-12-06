@@ -30,7 +30,7 @@ If a change is large (a new engine feature, a new stage, a redesign), open an is
 You need **Node.js 20.9 or newer**, and **Google Chrome** if you want to run the end-to-end checks.
 
 ```bash
-git clone https://github.com/ItWasYou-SAM/AKRITI.git sketch-ai
+git clone https://github.com/ItWasYou-SAM/aisystemdesign.git sketch-ai
 cd sketch-ai
 npm install
 npm run dev        # → http://localhost:3000

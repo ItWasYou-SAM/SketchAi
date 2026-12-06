@@ -93,7 +93,7 @@ Build an LLM, speech-to-text or text-to-speech model layer by layer, paste any H
 You need **Node.js 20.9 or newer**.
 
 ```bash
-git clone https://github.com/ItWasYou-SAM/AKRITI.git sketch-ai
+git clone https://github.com/ItWasYou-SAM/aisystemdesign.git sketch-ai
 cd sketch-ai
 npm install
 npm run dev            # → http://localhost:3000
