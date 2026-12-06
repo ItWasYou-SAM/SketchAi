@@ -17,6 +17,8 @@ import { Results } from './Results';
 import { AppBar } from './TopBar';
 import { Stepper } from './Stepper';
 import { PartSearch } from './PartSearch';
+import { ExportMenu } from './ExportMenu';
+import { decodeShare, fromFile, SHARE_KEY } from '../designFile';
 
 const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
@@ -187,6 +189,20 @@ function Toast() {
   );
 }
 
+/** Opens the design in a share link's #hash, if there is one. Bad links say so and leave the canvas alone. */
+async function openFromHash(): Promise<boolean> {
+  const code = new URLSearchParams(window.location.hash.slice(1)).get(SHARE_KEY);
+  if (!code) return false;
+  const text = await decodeShare(code);
+  const r = text ? fromFile(text) : null;
+  if (!r || !r.ok) {
+    useStore.setState({ error: r && !r.ok ? r.error : 'This share link is damaged or incomplete. Ask for it again.' });
+    return false;
+  }
+  useStore.getState().loadDesign(r.design, r.name);
+  return true;
+}
+
 /** Load the requested stage, template variant (or the sandbox) once progress is hydrated, and autosave drafts. */
 function useMode(mode: Mode, stageId?: string, variant?: { tid: string; vid: string }) {
   const hydrated = useHydrateProgress();
@@ -198,7 +214,21 @@ function useMode(mode: Mode, stageId?: string, variant?: { tid: string; vid: str
     const s = useStore.getState();
     if (mode === 'stage' && stageId) s.loadStage(stageId);
     else if (mode === 'template' && tid && vid) s.loadVariant(tid, vid);
-    else if (s.mode !== 'sandbox') s.loadTemplate('rag');
+    else {
+      // a share link (/sandbox#d=…) opens its design; anything else, the usual example
+      let live = true;
+      void openFromHash().then((opened) => {
+        if (!live) return;
+        if (!opened && useStore.getState().mode !== 'sandbox') useStore.getState().loadTemplate('rag');
+        setReady(true);
+      });
+      const onHash = () => void openFromHash();
+      window.addEventListener('hashchange', onHash);
+      return () => {
+        live = false;
+        window.removeEventListener('hashchange', onHash);
+      };
+    }
     setReady(true);
   }, [hydrated, mode, stageId, tid, vid]);
   useEffect(() => {
@@ -334,6 +364,7 @@ function DesignerInner({ mode }: { mode: Mode }) {
           <div className="canvas-top">
             <Crumb />
             <PartSearch />
+            <ExportMenu />
           </div>
           <Hints />
           <Library />

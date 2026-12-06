@@ -39,6 +39,8 @@ interface State {
   edges: Edge[];
   selected: string | null;
   templateId: string;
+  /** Name of a design opened from a file or share link (templateId is then 'file'). */
+  designName: string;
   baselineRps: number;
   // live simulation
   playing: boolean;
@@ -80,6 +82,8 @@ interface State {
   remove: (id: string) => void;
   select: (id: string | null) => void;
   loadTemplate: (id: string) => void;
+  /** Open a design from an .aisd file or a share link in the sandbox. */
+  loadDesign: (design: VariantDraft, name: string) => void;
   loadStage: (stageId: string, fresh?: boolean) => void;
   /** Open a template variant (its unsaved draft if there is one, unless `fresh`). */
   loadVariant: (tid: string, vid: string, fresh?: boolean) => void;
@@ -97,7 +101,14 @@ interface State {
 }
 
 let idCounter = 1;
-export const nextId = (type: string) => `${type.split('-')[0]}${idCounter++}`;
+/** A fresh node id. The counter restarts with each page load, so skip ids a loaded design (file, link, template) already uses. */
+export const nextId = (type: string): string => {
+  const taken = new Set(useStore.getState().nodes.map((n) => n.id));
+  let id: string;
+  do id = `${type.split('-')[0]}${idCounter++}`;
+  while (taken.has(id));
+  return id;
+};
 
 function fromTemplate(id: string) {
   const t = TEMPLATES.find((x) => x.id === id) ?? TEMPLATES[0];
@@ -199,6 +210,7 @@ export const useStore = create<State>((set, get) => ({
   editing: null,
   selected: null,
   templateId: 'selfhost',
+  designName: '',
   playing: true,
   speed: 1,
   snapshot: null,
@@ -366,6 +378,7 @@ export const useStore = create<State>((set, get) => ({
   },
   loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', editing: null, stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
   loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', editing: null, stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length && !isCompact() ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
+  loadDesign: (design, name) => set({ ...fromVariantDraft(design), mode: 'sandbox', editing: null, stageId: null, templateId: 'file', designName: name, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
   setLoad: (rps) => {
     const src = get().nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
     if (src) get().updateParams(src.id, { rps: +rps.toPrecision(3) });

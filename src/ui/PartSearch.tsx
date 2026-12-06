@@ -73,7 +73,6 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     const first = words[0] ?? '';
     return first ? [...hits].sort((a, b) => Number(!a.name.toLowerCase().startsWith(first)) - Number(!b.name.toLowerCase().startsWith(first))) : hits;
   }, [available, q, layers]);
-  useEffect(() => setActive(0), [q, layers]);
   useEffect(() => {
     list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
@@ -107,7 +106,10 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
       pick(results[active]);
     }
   };
-  const toggleLayer = (c: Category) => setLayers((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]));
+  const toggleLayer = (c: Category) => {
+    setLayers((l) => (l.includes(c) ? l.filter((x) => x !== c) : [...l, c]));
+    setActive(0);
+  };
 
   return (
     <div className="ps-overlay" onMouseDown={onClose}>
@@ -117,7 +119,10 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
           <input
             ref={input}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setActive(0);
+            }}
             placeholder="Search parts: “reranker”, “cache”, “guardrails”…"
             aria-label="Search parts"
             role="combobox"
