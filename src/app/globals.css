@@ -745,10 +745,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .shell .canvas { position: absolute; inset: 0; }
 
 /* right column of cards */
-.side-col { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 8px 2px; scrollbar-width: thin; }
-.shell .side-col > * { position: static !important; width: auto !important; max-height: none !important; flex: 0 0 auto; animation: none; margin: 0; }
-.shell .side-col > .tour, .shell .side-col > .stage-panel, .shell .side-col > .variant-bar { display: block; }
-.shell .side-col > .inspector { display: flex; overflow: visible; }
 .side-card { padding: 14px 16px; }
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .side-title { font-family: var(--font-heading); font-weight: 700; font-size: 19px; }
@@ -805,7 +801,6 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
   .stage.shell { position: static; display: flex; flex-direction: column; min-height: 100dvh; overflow: visible; padding: 0 8px 12px; gap: 10px; }
   .shell > .appbar { margin: 0 -8px; padding: 4px 8px; }
   .shell .canvas-card { flex: none; height: 64dvh; }
-  .shell .side-col { overflow: visible; padding: 0; }
   .shell .library { top: 60px !important; left: 8px !important; right: 8px !important; bottom: 58px; width: auto; height: auto; max-height: none; }
   .shell .crumb-select { max-width: 46vw; }
   .shell .hints { display: none; }
@@ -1116,3 +1111,49 @@ input[type='range'] { accent-color: var(--red); }
   .livebar .btn-label { display: none; }
 }
 @media (max-width: 900px) { .canvas-card:has(.library) .guide-drawer { left: 8px; width: auto; } .canvas-card:has(.guide-drawer) .library { display: none; } }
+
+/* =====================================================================
+   Scrollbars and menus, in the calm style everywhere.
+   ===================================================================== */
+/* thin, warm, rounded scrollbars; rows that hide theirs keep doing so */
+html, body, * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 20%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 18%, transparent); border: 3px solid transparent; border-radius: 999px; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--ink) 32%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+.tabs, .stepper ol, .livebar { scrollbar-width: none; }
+
+/* dropdowns: a soft field with a quiet chevron */
+select {
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  padding-right: 30px; border: 1px solid var(--line); border-radius: 9px; background-color: var(--card); color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23646b75' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 12px;
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+select:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
+select:disabled { opacity: 0.6; cursor: not-allowed; }
+.crumb-select, .lnode .variant select { border-color: transparent; background-color: transparent; }
+.crumb-select:hover, .lnode .variant select:hover { background-color: color-mix(in srgb, var(--paper-2) 80%, transparent); }
+.lnode .variant select { background-color: var(--card); border-color: var(--k-rule, var(--line)); background-position: right 7px center; padding-right: 24px; }
+
+/* where the browser allows it, the open menu is a soft card too */
+@supports (appearance: base-select) {
+  select { appearance: base-select; background-image: none; }
+  select::picker-icon { content: ''; width: 12px; height: 12px; background: currentColor; color: var(--ink-3); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; transition: rotate 0.2s var(--ease); }
+  select:open::picker-icon { rotate: 180deg; }
+  select { padding-right: 10px; }
+  select::picker(select) {
+    appearance: base-select; margin-top: 6px; padding: 5px; min-width: anchor-size(width); max-height: min(360px, 60vh);
+    background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 1px 0 rgba(59, 47, 32, 0.03), 0 14px 32px -14px rgba(59, 47, 32, 0.28);
+    opacity: 1; transition: opacity 0.15s var(--ease), translate 0.15s var(--ease), display 0.15s allow-discrete, overlay 0.15s allow-discrete;
+    @starting-style { opacity: 0; translate: 0 -4px; }
+  }
+  select option { padding: 7px 10px; border-radius: 8px; font-size: 13.5px; cursor: pointer; }
+  select option:hover, select option:focus-visible { background: var(--paper-2); outline: none; }
+  select option:checked { background: color-mix(in srgb, var(--red) 10%, var(--card)); color: var(--red-ink); font-weight: 600; }
+  select option::checkmark { content: '✓'; order: 1; margin-left: auto; color: var(--red); }
+  select optgroup { font-size: 11.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 4px 2px; }
+}
