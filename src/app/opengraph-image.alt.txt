@@ -1,1 +1,1 @@
-Akriti: an AI system design wired from real parts, with live traffic flowing between them
+Sketch-AI: an AI system design wired from real parts, with live traffic flowing between them

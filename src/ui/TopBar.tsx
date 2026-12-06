@@ -15,7 +15,7 @@ const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string)
 export function Logo() {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a small static mark; next/image adds nothing here
-    <img src="/brand/akriti-mark.png" className="logo" width={40} height={40} alt="" aria-hidden="true" />
+    <img src="/brand/sketch-ai-mark.png" className="logo" width={40} height={40} alt="" aria-hidden="true" />
   );
 }
 
@@ -23,9 +23,9 @@ export function Brand() {
   const path = usePathname() ?? '/';
   return (
     <div className="float sketch-card brandbox">
-      <Link href="/" className="brand" aria-label="Akriti home">
+      <Link href="/" className="brand" aria-label="Sketch-AI home">
         <Logo />
-        <b>Akriti</b>
+        <b>Sketch-AI</b>
       </Link>
       <nav className="tabs" aria-label="Main">
         {LINKS.map((l) => (

@@ -11,7 +11,7 @@ All work is on the local `export` branch, committed, **not pushed** (nothing is 
 | 1 | Gesture pan: two-finger scroll pans, pinch / Ctrl+scroll zooms | Done | f507f7e |
 | 2 | Ctrl+C / V / X / Y, undo/redo, Ctrl+A, Ctrl+D | Done | ed7f42c |
 | 3 | Mobile accessible (phones and tablets) | Done; see the note below | last commit of the day |
-| 4 | Logo (Akriti face mark, favicon, Apple icon, name "Akriti") | Done; **confirm you have the rights to the image** | b23381e |
+| 4 | Logo (sketched cherry-blossom mark, favicon, Apple icon) and name "Sketch-AI" (was "Akriti") | Done; **confirm you have the rights to the flower image** | b23381e, later |
 | 5 | Link preview image + Open Graph / Twitter tags | Done; set `NEXT_PUBLIC_SITE_URL` to the production address when deploying | fa6f700 |
 | 6 | Website analytics: Vercel Analytics (no cookies) | Done; **turn on Analytics in the Vercel project dashboard** | see git log |
 | 7 | Alignment: page layout at all widths, stages laid out in columns, snapping guides, align/distribute bar | Done | 6c859f8, 45d6c50 |

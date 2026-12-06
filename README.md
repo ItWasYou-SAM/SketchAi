@@ -1,10 +1,8 @@
 <div align="center">
 
-# ✏️ AKRITI
+# ✏️ SKETCH-AI
 
 ### Design AI systems from real parts. Push live traffic through them. Watch exactly where they break.
-
-<sub><b>Akriti</b> (आकृति) — Sanskrit for <i>form, shape, design</i>.</sub>
 
 <br />
 
@@ -31,7 +29,7 @@
 
 Everyone builds with LLMs. Almost no one gets to see what happens when **real traffic hits their design**: the retriever that quietly misses one question in five, the agent whose context balloons until it is rate-limited, the cache that answers the *wrong* question, the sandbox that wasn't there when a prompt injection landed.
 
-**Akriti is a hand-drawn system-design notebook that runs.** You wire components on a canvas, requests start flowing immediately, and the simulation shows you — node by node — latency, cost, accuracy, failures, attacks and the bottleneck.
+**Sketch-AI is a system-design sketchbook that runs.** You wire components on a canvas, requests start flowing immediately, and the simulation shows you — node by node — latency, cost, accuracy, failures, attacks and the bottleneck.
 
 <table>
 <tr>
@@ -111,7 +109,7 @@ Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the fie
 
 On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts drawer, part settings and the guide open over the canvas.
 
-Akriti has one calm light theme: warm sand surfaces, soft hairline edges and one coral accent.
+Sketch-AI has one calm light theme: warm sand surfaces, soft hairline edges and one coral accent.
 
 ## 🗺️ The path (Learn)
 

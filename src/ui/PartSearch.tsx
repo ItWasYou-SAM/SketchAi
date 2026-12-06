@@ -1,7 +1,7 @@
 'use client';
 // Search parts: a compact pill beside the breadcrumb opens a command-palette panel to find a part, read what it does
 // and add it to the design. Layout and look ported from VengeanceUI's Search Modal (MIT, © Ashutoshx7,
-// github.com/Ashutoshx7/VengeanceUI) into this project's own CSS, wired to Akriti's parts.
+// github.com/Ashutoshx7/VengeanceUI) into this project's own CSS, wired to Sketch-AI's parts.
 import { useReactFlow } from '@xyflow/react';
 import { Maximize, PanelLeftOpen, Plus, Search, StickyNote, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';

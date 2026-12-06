@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { TemplateEditor } from '@/ui/TemplateEditor';
 
-export const metadata: Metadata = { title: 'Template — Akriti' };
+export const metadata: Metadata = { title: 'Template — Sketch-AI' };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

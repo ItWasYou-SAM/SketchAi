@@ -1,5 +1,5 @@
 /* =====================================================================
-   Akriti — calm, warm and quiet (after breakscale.tech and well-structured-queries)
+   Sketch-AI — calm, warm and quiet (after breakscale.tech and well-structured-queries)
    Warm sand page, soft off-white cards, 1px low-contrast borders, soft shadows, one coral accent.
    Inter for the interface, JetBrains Mono for numbers, Kalam only for handwritten canvas notes.
    One light theme. Text keeps at least 4.5:1 contrast; only the edges are quiet.
@@ -1226,3 +1226,7 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
   .canvas-top .search-trigger span { display: none; }
 }
 .crumb-select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the mark is a transparent sketch: no round frame */
+.logo { width: 36px; height: 36px; border: 0; border-radius: 0; background: none; object-fit: contain; }
+@media (max-width: 700px) { .logo { width: 32px; height: 32px; } }
