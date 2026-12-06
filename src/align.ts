@@ -47,8 +47,8 @@ export function alignBoxes(boxes: Box[], how: AlignHow): Map<string, { x: number
   if (boxes.length < 2) return res;
   const minX = Math.min(...boxes.map((b) => b.x)), maxR = Math.max(...boxes.map((b) => b.x + b.w));
   const minY = Math.min(...boxes.map((b) => b.y)), maxB = Math.max(...boxes.map((b) => b.y + b.h));
-  // centres line up on the centre of the first selected part, so it stays put
-  const cx = boxes[0].x + boxes[0].w / 2, cy = boxes[0].y + boxes[0].h / 2;
+  // centres line up on the middle of the whole selection
+  const cx = (minX + maxR) / 2, cy = (minY + maxB) / 2;
   for (const b of boxes) {
     const p = { x: b.x, y: b.y };
     if (how === 'left') p.x = minX;

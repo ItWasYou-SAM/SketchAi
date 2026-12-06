@@ -7,7 +7,7 @@ import { useHydrateProgress, useProgress } from '../progress';
 import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
 import { useTemplates } from '../templates';
 import { AlignBar, Guides, useAltToPlaceFreely } from './Alignment';
-import { copySelection, cutSelection, duplicate, hasClip, initHistory, paste, pasteFromSystem, redo, selectAll, undo } from '../editing';
+import { copySelection, cutSelection, duplicate, initHistory, pasteText, redo, selectAll, undo } from '../editing';
 import { VariantBar } from './VariantBar';
 import { StagePanel } from './StagePanel';
 import { FlowEdge } from './FlowEdge';
@@ -143,6 +143,7 @@ function Canvas() {
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={['Backspace', 'Delete']}
         multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
+        elevateNodesOnSelect={false}
       >
         <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
         <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
@@ -319,7 +320,6 @@ function DesignerInner({ mode }: { mode: Mode }) {
           a: selectAll,
           c: () => void copySelection(),
           x: cutSelection,
-          v: () => (hasClip() ? paste() : void pasteFromSystem()),
           d: duplicate,
         };
         // let the browser copy text the user has highlighted on a panel
@@ -336,9 +336,17 @@ function DesignerInner({ mode }: { mode: Mode }) {
         s.setPlaying(!s.playing);
       }
     };
+    // Ctrl/⌘+V: the paste event carries the clipboard without a permission prompt, including parts copied in another tab
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || document.querySelector('[role="dialog"]')) return;
+      if (pasteText(e.clipboardData?.getData('text/plain'))) e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
     return () => {
       stop();
+      window.removeEventListener('paste', onPaste);
       window.removeEventListener('keydown', onKey);
     };
   }, []);

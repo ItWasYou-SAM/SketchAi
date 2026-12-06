@@ -141,12 +141,20 @@ export function fromVariant(tid: string, vid: string, fresh = false) {
   const ts = useTemplates.getState();
   const v = ts.templates.find((t) => t.id === tid)?.variants.find((x) => x.id === vid);
   if (!v) return null;
-  const src: VariantDraft = (!fresh && ts.drafts[variantType(tid, vid)]) || v;
-  const nodes: FlowNode[] = src.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...n.params }, label: n.label } }));
+  return fromVariantDraft((!fresh && ts.drafts[variantType(tid, vid)]) || v);
+}
+
+/** A saved variant (or draft) → canvas nodes and edges. */
+export function fromVariantDraft(src: VariantDraft) {
+  const parts: FlowNode[] = src.nodes.map((n) => lock({ id: n.id, type: 'component', position: { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...n.params }, label: n.label } }));
+  const sections: FlowNode[] = [];
+  const notes: FlowNode[] = [];
   for (const [i, a] of (src.annotations ?? []).entries()) {
-    if (a.kind === 'section') nodes.unshift({ id: `section-${i}`, type: 'section', position: { x: a.x, y: a.y }, width: a.w ?? 400, height: a.h ?? 300, zIndex: -1, connectable: false, data: { type: 'section', params: {}, text: a.text, color: a.color } });
-    else nodes.push({ id: `note-${i}`, type: 'note', position: { x: a.x, y: a.y }, data: { type: 'note', params: {}, text: a.text }, connectable: false });
+    if (a.kind === 'section') sections.push({ id: `section-${i}`, type: 'section', position: { x: a.x, y: a.y }, width: a.w ?? 400, height: a.h ?? 300, zIndex: -1, connectable: false, data: { type: 'section', params: {}, text: a.text, color: a.color } });
+    else if (a.text.trim()) notes.push({ id: `note-${i}`, type: 'note', position: { x: a.x, y: a.y }, data: { type: 'note', params: {}, text: a.text }, connectable: false });
   }
+  // sections first, in saved order, so later ones draw over earlier ones and parts draw over all of them
+  const nodes = [...sections, ...parts, ...notes];
   const edges: Edge[] = src.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? REGISTRY[src.nodes.find((n) => n.id === e.source)?.type ?? '']?.outputs[0]?.id, type: 'flow' }));
   const traffic = src.nodes.find((n) => REGISTRY[n.type]?.isSource);
   return { nodes, edges, baselineRps: Number(traffic?.params.rps ?? REGISTRY.traffic.defaults.rps ?? 1) };
@@ -159,7 +167,9 @@ export function canvasToVariant(nodes: FlowNode[], edges: Edge[]): VariantDraft 
     edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null })),
     annotations: nodes.flatMap((n): Annotation[] =>
       n.type === 'note'
-        ? [{ x: n.position.x, y: n.position.y, text: n.data.text ?? '' }]
+        ? (n.data.text ?? '').trim()
+          ? [{ x: n.position.x, y: n.position.y, text: n.data.text ?? '' }]
+          : []
         : n.type === 'section'
           ? [{ kind: 'section', x: n.position.x, y: n.position.y, w: n.measured?.width ?? n.width ?? 400, h: n.measured?.height ?? n.height ?? 300, text: n.data.text ?? '', ...(n.data.color ? { color: n.data.color } : {}) }]
           : [],
@@ -207,7 +217,8 @@ export const useStore = create<State>((set, get) => ({
     const prevNodes = get().nodes;
     let nodes = c.applyTo(prevNodes);
     // a dragged section carries along every part, note and smaller section that sits wholly inside it
-    const secMoves = c.getByType('position').filter((p) => p.position && prevNodes.find((n) => n.id === p.id)?.type === 'section');
+    // only real drags carry contents: resizing from the left or top edge also sends position changes, without `dragging`
+    const secMoves = c.getByType('position').filter((p) => p.position && typeof p.dragging === 'boolean' && prevNodes.find((n) => n.id === p.id)?.type === 'section');
     for (const m of secMoves) {
       const sec = prevNodes.find((n) => n.id === m.id)!;
       const dx = m.position!.x - sec.position.x, dy = m.position!.y - sec.position.y;

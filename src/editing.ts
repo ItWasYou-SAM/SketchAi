@@ -17,14 +17,16 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let token = -1;
 
 /** What counts as the design for history: not selection, not measuring, not dragging flags. */
+// a note still empty (being written) is not part of the design yet; `editing` is a view state, not history
+const isBlankNote = (n: FlowNode) => n.type === 'note' && !(n.data.text ?? '').trim();
 function keyOf(s: Snap): string {
   return JSON.stringify([
-    s.nodes.map((n) => [n.id, n.type, Math.round(n.position.x), Math.round(n.position.y), n.width, n.height, n.data]),
+    s.nodes.filter((n) => !isBlankNote(n)).map((n) => [n.id, n.type, Math.round(n.position.x), Math.round(n.position.y), n.width, n.height, { ...n.data, editing: undefined }]),
     s.edges.map((e) => [e.id, e.source, e.target, e.sourceHandle, e.targetHandle]),
   ]);
 }
 // selection is kept with each step (so a redo leaves the redone parts selected) but never makes a step itself
-const clean = (s: Snap): Snap => ({ nodes: s.nodes.map((n) => (n.dragging ? { ...n, dragging: false } : n)), edges: s.edges });
+const clean = (s: Snap): Snap => ({ nodes: s.nodes.filter((n) => !isBlankNote(n)).map((n) => (n.dragging || n.data.editing ? { ...n, dragging: false, data: { ...n.data, editing: false } } : n)), edges: s.edges });
 const current = (): Snap => ({ nodes: useStore.getState().nodes, edges: useStore.getState().edges });
 
 function reset() {
@@ -148,6 +150,32 @@ export function cutSelection() {
 }
 
 export const hasClip = () => !!clip?.nodes.length;
+export const clearClip = () => {
+  clip = null;
+};
+
+/**
+ * Paste what the browser's paste event carries: parts copied in any tab (our JSON on the clipboard) win;
+ * otherwise what was copied in this tab. Returns whether anything was pasted.
+ */
+export function pasteText(text: string | null | undefined): boolean {
+  try {
+    const data = text ? JSON.parse(text) : null;
+    if (data?.format === MIME && Array.isArray(data.nodes) && data.nodes.length) {
+      if (JSON.stringify(data.nodes) !== JSON.stringify(clip?.nodes)) {
+        clip = { nodes: data.nodes, edges: data.edges ?? [] };
+        pasteCount = 0;
+      }
+      paste();
+      return true;
+    }
+  } catch {
+    /* not our JSON: fall back to this tab's copy */
+  }
+  if (!hasClip()) return false;
+  paste();
+  return true;
+}
 
 export function paste() {
   if (!clip?.nodes.length) return;
@@ -158,21 +186,4 @@ export function paste() {
 export function duplicate() {
   const s = selection();
   if (s.nodes.length) insert(s, 40);
-}
-
-/** Read parts copied in another tab, if the system clipboard holds some. */
-export async function pasteFromSystem(): Promise<boolean> {
-  try {
-    const text = await navigator.clipboard?.readText();
-    const data = text ? JSON.parse(text) : null;
-    if (data?.format !== MIME || !Array.isArray(data.nodes)) return false;
-    if (JSON.stringify(data.nodes) !== JSON.stringify(clip?.nodes)) {
-      clip = { nodes: data.nodes, edges: data.edges ?? [] };
-      pasteCount = 0;
-    }
-    paste();
-    return true;
-  } catch {
-    return false;
-  }
 }

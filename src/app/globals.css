@@ -350,7 +350,8 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 .sec-red { --sec-fill: rgba(224, 49, 49, 0.06); --sec-line: #e9a3a3; --sec-ink: #c92a2a; }
 .sec-purple { --sec-fill: rgba(112, 72, 232, 0.06); --sec-line: #bba8ef; --sec-ink: #6741d9; }
 .react-flow__node-section { pointer-events: none; }
-.react-flow__node-section .section-head, .react-flow__node-section .section, .react-flow__node-section .react-flow__resize-control { pointer-events: auto; }
+/* the body lets clicks through to the parts and the canvas; the name bar moves the section, the edges resize it */
+.react-flow__node-section .section-head, .react-flow__node-section .react-flow__resize-control { pointer-events: auto; }
 .react-flow__node-section.selected .section { border-style: solid; }
 .sec-line { border-color: var(--blue) !important; }
 .sec-handle { width: 9px !important; height: 9px !important; background: var(--card) !important; border: 1.5px solid var(--blue) !important; border-radius: 2px !important; }

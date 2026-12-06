@@ -42,9 +42,9 @@ check('align left uses the leftmost edge', [...left.values()].every((p) => p.x =
 const right = alignBoxes(sel, 'right');
 check('align right lines up right edges', [...right.entries()].every(([id, p]) => p.x + sel.find((b) => b.id === id)!.w === 820 + 272));
 const middle = alignBoxes(sel, 'middle');
-check('align middle lines up vertical centres', [...middle.entries()].every(([id, p]) => p.y + sel.find((b) => b.id === id)!.h / 2 === middle.get('p')!.y + 60));
+check('align middle lines up vertical centres on the middle of the selection', [...middle.entries()].every(([id, p]) => p.y + sel.find((b) => b.id === id)!.h / 2 === 100));
 const centre = alignBoxes([box('p', 0, 0, 100), box('q', 300, 200, 300)], 'center');
-check('align centre lines up horizontal centres', centre.get('p')!.x + 50 === centre.get('q')!.x + 150);
+check('align centre lines up horizontal centres on the middle of the selection', centre.get('p')!.x + 50 === 300 && centre.get('q')!.x + 150 === 300);
 const bottom = alignBoxes(sel, 'bottom');
 check('align bottom lines up bottom edges', [...bottom.entries()].every(([id, p]) => p.y + sel.find((b) => b.id === id)!.h === 200));
 

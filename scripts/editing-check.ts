@@ -86,5 +86,26 @@ ed.paste();
 settle();
 check('In and Out of a stage are never copied', S().nodes.filter((n) => n.deletable === false).length === 2, String(locked.length));
 
+// writing a note is one undo step: undo removes it, redo brings the text back
+S().loadTemplate('rag');
+settle();
+const nid = S().addNote({ x: 10, y: 10 });
+settle();
+S().setNoteText(nid, 'hello');
+settle();
+ed.undo();
+check('undo after writing a note removes the note', !S().nodes.some((n) => n.id === nid), JSON.stringify(S().nodes.find((n) => n.id === nid)?.data));
+ed.redo();
+check('redo brings the written note back', S().nodes.find((n) => n.id === nid)?.data.text === 'hello');
+
+// pasting text from the system clipboard: parts copied in another tab win over an older copy here
+useStore.setState({ nodes: S().nodes.map((n, i) => ({ ...n, selected: i === 1 })) });
+await ed.copySelection();
+const other = { format: 'aisd/parts', nodes: [{ ...S().nodes.find((n) => n.type === 'component' && n.id !== S().nodes[1].id)!, id: 'from-other-tab', selected: false }], edges: [] };
+const n1 = comps().length;
+check('text with parts from another tab pastes those parts', ed.pasteText(JSON.stringify(other)) && comps().length === n1 + 1 && S().nodes.some((n) => n.selected && n.data.type === other.nodes[0].data.type));
+check('other text pastes what was copied here', ed.pasteText('just some words') && comps().length === n1 + 2);
+check('with nothing copied anywhere, paste does nothing', (() => { ed.clearClip(); return !ed.pasteText('words'); })());
+
 console.log(failed ? `\n${failed} EDITING CHECK(S) FAILED` : '\nALL EDITING CHECKS PASS');
 process.exit(failed ? 1 : 0);
