@@ -679,41 +679,41 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 @keyframes fade-up { from { opacity: 0; transform: translate(-50%, 6px); } }
 
 /* ---------------------------------------------------------------- dark theme
-   Chalk on a warm slate: the same hand-drawn language, light pencil lines on dark paper, shadows stay dark. */
+   Chalk on slate (#111827): the same hand-drawn language, light pencil lines on dark paper, shadows stay dark. */
 [data-theme='dark'] {
   color-scheme: dark;
-  --paper: #1b1a18;
-  --paper-2: #24221f;
-  --card: #2a2825;
-  --ink: #ede7db;
-  --ink-2: #c9c1b3;
-  --ink-3: #a39b8d;
-  --line: #cfc7b8;
-  --faint: #45403a;
+  --paper: #111827;
+  --paper-2: #1a2333;
+  --card: #1f2937;
+  --ink: #f3f4f6;
+  --ink-2: #d1d5db;
+  --ink-3: #9ca3af;
+  --line: #cbd5e1;
+  --faint: #374151;
   --red: #ff6b6b;
   --red-ink: #ff9090;
   --red-hover: #ff8585;
   --blue: #86b1f2;
-  --postit: #4d4426;
+  --postit: #4a4220;
   --good: #69db7c;
   --warn: #ffa94d;
   --bad: #ff7b7b;
-  --on-accent: #1b1a18;
-  --tint-bad: #3d2424;
-  --tint-good: #1f3326;
-  --tint-warn: #3d2f1c;
+  --on-accent: #111827;
+  --tint-bad: #3b1d26;
+  --tint-good: #14302a;
+  --tint-warn: #3a2a18;
   --purple: #c3a6ff;
-  --handle: #8a8276;
-  --glass: rgba(27, 26, 24, 0.85);
-  --dot-grid: rgba(237, 231, 219, 0.08);
-  --grid-line: rgba(237, 231, 219, 0.06);
-  --shadow-color: #050505;
+  --handle: #6b7280;
+  --glass: rgba(17, 24, 39, 0.85);
+  --dot-grid: rgba(243, 244, 246, 0.08);
+  --grid-line: rgba(243, 244, 246, 0.06);
+  --shadow-color: #030712;
   --shadow: 4px 4px 0 var(--shadow-color);
   --shadow-sm: 2px 2px 0 var(--shadow-color);
-  --edge: #6f685e;
-  --dot: #e3ddd1;
+  --edge: #4b5563;
+  --dot: #e5e7eb;
 }
-[data-theme='dark'] .sec-grey { --sec-fill: rgba(237, 231, 219, 0.04); --sec-line: #5d574e; --sec-ink: #b8b0a2; }
+[data-theme='dark'] .sec-grey { --sec-fill: rgba(243, 244, 246, 0.04); --sec-line: #4b5563; --sec-ink: #9ca3af; }
 [data-theme='dark'] .sec-blue { --sec-fill: rgba(134, 177, 242, 0.07); --sec-line: #4a6a99; --sec-ink: #9cc0f5; }
 [data-theme='dark'] .sec-green { --sec-fill: rgba(105, 219, 124, 0.06); --sec-line: #3f7550; --sec-ink: #8be19c; }
 [data-theme='dark'] .sec-amber { --sec-fill: rgba(255, 169, 77, 0.07); --sec-line: #8a5f2e; --sec-ink: #ffbf75; }
