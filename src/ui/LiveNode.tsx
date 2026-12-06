@@ -26,6 +26,19 @@ export function Sparkline({ values, color, w = 92, h = 26, base }: { values: num
   );
 }
 
+const TONE_LABEL: Record<string, string> = { ok: 'healthy', warn: 'under strain', bad: 'failing', idle: 'idle' };
+
+/** Three window dots in the title bar; with a tone, the first one shows the part's health. */
+function WindowDots({ tone }: { tone?: string }) {
+  return (
+    <span className="win-dots" title={tone ? TONE_LABEL[tone] : undefined}>
+      <i className={tone ? `status-dot dot-${tone}` : ''} />
+      <i />
+      <i />
+    </span>
+  );
+}
+
 function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
   const def = REGISTRY[data.type];
   const live = useStore((s) => s.snapshot?.nodes[id]);
@@ -40,10 +53,11 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
     return (
       <div className={`lnode sidecar ${selected ? 'selected' : ''}`} style={hue}>
         <div className="lnode-head">
-          <span className="lnode-glyph">
+          <WindowDots />
+          <div className="lnode-name">{data.label ?? def.name}</div>
+          <span className="lnode-glyph" aria-hidden="true">
             <TypeIcon type={def.type} size={18} />
           </span>
-          <div className="lnode-name">{data.label ?? def.name}</div>
         </div>
         <div className="sidecar-tags">
           {(def.ready ?? []).map((t) => (
@@ -62,11 +76,11 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
       )}
       {def.inputs && <Handle type="target" position={Position.Left} className="handle" />}
       <div className="lnode-head">
-        <span className="lnode-glyph">
+        <WindowDots tone={tone} />
+        <div className="lnode-name">{data.label ?? def.name}</div>
+        <span className="lnode-glyph" aria-hidden="true">
           <TypeIcon type={def.type} stageId={def.stageId} size={18} />
         </span>
-        <div className="lnode-name">{data.label ?? def.name}</div>
-        <span className={`status-dot dot-${tone}`} />
       </div>
       {siblings.length > 1 ? (
         <label className="variant nodrag" title="Swap to another variant — connections are kept">

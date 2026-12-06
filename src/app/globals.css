@@ -1082,3 +1082,50 @@ input[type='range'] { accent-color: var(--red); }
 .lnode-bar span { background: var(--k-line); }
 .hbar-fill { background: color-mix(in srgb, var(--blue) 70%, transparent); }
 [data-theme='dark'] .hbar-fill { background: color-mix(in srgb, var(--blue) 60%, transparent); }
+
+/* =====================================================================
+   Part card: a pastel window. Tinted title bar with three window dots (the first shows health), a lighter body
+   ruled with dashed lines, and the part's icon as a sticker tilted on the top-right corner. Colours come from the
+   part's hue, so every kind is its own soft colour.
+   ===================================================================== */
+:root { --k-l-bar: 0.915; --k-c-bar: 0.05; --k-l-body: 0.982; --k-c-body: 0.01; --k-l-edge: 0.66; --k-c-edge: 0.07; }
+[data-theme='dark'] { --k-l-bar: 0.34; --k-c-bar: 0.05; --k-l-body: 0.235; --k-c-body: 0.02; --k-l-edge: 0.5; --k-c-edge: 0.06; }
+[style*='--h'] {
+  --k-bar: oklch(var(--k-l-bar) var(--k-c-bar) var(--h));
+  --k-body: oklch(var(--k-l-body) var(--k-c-body) var(--h));
+  --k-edge: oklch(var(--k-l-edge) var(--k-c-edge) var(--h));
+  --k-rule: color-mix(in srgb, var(--k-edge) 38%, transparent);
+}
+.lnode { width: 250px; padding: 0 12px 10px; background: var(--k-body); border: 1.5px solid var(--k-edge); border-radius: 14px; box-shadow: 0 1px 0 color-mix(in srgb, var(--k-edge) 25%, transparent), 0 8px 22px -14px color-mix(in srgb, var(--shadow-color) 45%, transparent); }
+.lnode.selected { border-color: var(--k-edge); box-shadow: 0 0 0 3px color-mix(in srgb, var(--k-edge) 40%, transparent), 0 10px 24px -14px color-mix(in srgb, var(--shadow-color) 50%, transparent); }
+.lnode.tone-bad { border-color: var(--bad); }
+.lnode.tone-warn { border-color: color-mix(in srgb, var(--warn) 70%, var(--k-edge)); }
+.lnode-head { position: relative; height: 34px; margin: 0 -12px 0; padding: 0 44px 0 11px; gap: 9px; background: var(--k-bar); border-bottom: 1.5px solid var(--k-edge); border-radius: 12.5px 12.5px 0 0; }
+.tone-bad .lnode-head { border-bottom-color: color-mix(in srgb, var(--bad) 45%, var(--k-edge)); }
+.lnode-name { font-weight: 600; font-size: 13.5px; color: var(--ink); }
+.win-dots { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.win-dots i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--k-edge); background: var(--k-body); }
+.win-dots i.status-dot { border: 0; width: 8px; height: 8px; }
+.win-dots i.dot-ok { background: var(--good); } .win-dots i.dot-warn { background: var(--warn); } .win-dots i.dot-idle { background: var(--k-edge); opacity: 0.55; }
+.win-dots i.dot-bad { background: var(--bad); }
+/* the icon as a sticker on the corner */
+.lnode-glyph { position: absolute; top: -11px; right: -9px; width: 34px; height: 34px; display: grid; place-items: center; background: var(--card); color: var(--k-ink); border: 1.5px solid var(--k-edge); border-radius: 10px; transform: rotate(7deg); box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--shadow-color) 45%, transparent); transition: transform 0.2s var(--ease); z-index: 2; }
+.lnode:hover .lnode-glyph { transform: rotate(0deg) translateY(-1px); }
+/* body rows ruled like notepaper */
+.lnode .variant { margin: 8px 0 0; }
+.lnode .variant select { background: var(--card); border-color: var(--k-rule); }
+.lnode-sub { margin: 0; padding: 7px 0 6px; border-bottom: 1px dashed var(--k-rule); font-size: 11.5px; color: var(--ink-3); }
+.lnode-sub:empty { display: block; padding: 4px 0 0; border-bottom: 0; }
+.lnode-body { padding-top: 6px; }
+.lnode-line { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--k-rule); }
+.lnode-bar { height: 4px; margin-top: 8px; border-radius: 3px; background: var(--k-bar); }
+.lnode-bar span { background: var(--k-edge); border-radius: 3px; }
+.lnode.sidecar { background: var(--k-body); border-style: dashed; }
+.lnode.sidecar .lnode-head { border-bottom-style: dashed; }
+.lnode.sidecar .sidecar-tags { margin: 8px 0 0; }
+.bottleneck-tag { top: -32px; left: 10px; }
+.lnode > .react-flow__handle { top: 17px; }
+/* palette and settings icons as the same stickers */
+.lib-glyph, .insp-glyph { background: var(--card); border: 1.5px solid var(--k-edge, var(--line)); color: var(--k-ink); border-radius: 9px; transform: rotate(-4deg); box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--shadow-color) 35%, transparent); }
+.lib-item:hover .lib-glyph { transform: rotate(0deg); }
+.lnode > .react-flow__handle { top: 62px; }
