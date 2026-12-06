@@ -75,7 +75,6 @@ for (const [label, dev] of [['phone', devices['iPhone 13']], ['tablet', devices[
   await p.getByRole('button', { name: 'Show parts' }).tap();
   await p.waitForTimeout(400);
   const sheet = await lib.boundingBox();
-  const vp = p.viewportSize()!;
   const cc = (await p.locator('.canvas-card').boundingBox())!;
   check(`${label}: the parts drawer opens across the canvas`, !!sheet && sheet.width >= cc.width - 2 * 12 - 1 && sheet.y >= cc.y && sheet.y + sheet.height <= cc.y + cc.height + 1, JSON.stringify(sheet));
   await p.getByRole('button', { name: 'Hide parts' }).tap();
