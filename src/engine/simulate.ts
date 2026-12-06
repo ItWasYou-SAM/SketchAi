@@ -4,7 +4,8 @@ import { generateInsights } from './insights';
 import { readinessOf } from './readiness';
 import { REGISTRY } from './registry';
 import { Rng, Zipf, percentile } from './rng';
-import type { NodeInstance, NodeStats, RequestKind, RunCtx, RunResult, SimRequest } from './types';
+import { breakerOpenWithoutFallback, creditCompleted, enforceCallTimeout, enteredNode, failOpen, noCreditFor } from './step';
+import type { NodeInstance, NodeStats, Outcome, RequestKind, RunCtx, RunResult, SimRequest } from './types';
 import { num, str } from './util';
 
 export interface DesignNode extends NodeInstance {
@@ -20,6 +21,9 @@ export interface Design {
   nodes: DesignNode[];
   edges: DesignEdge[];
 }
+
+// counters from a saved component's parts worth showing on the component: retrieval, usage, and reliability events
+const ROLLED_UP = /MISS|retrieved|calls|tokens|retries|failovers|breaker|timed out|503|failed open|slow responses/;
 
 const SECONDS_PER_MONTH = 30.4 * 86400;
 
@@ -192,7 +196,7 @@ export function generateTraffic(p: NodeInstance['params'], seed: number): { reqs
 }
 
 export function cloneReq(r: SimRequest): SimRequest {
-  return { ...r, trace: [], pendingOutputChecks: [] };
+  return { ...r, trace: [], pendingOutputChecks: [], breakerCredited: undefined };
 }
 
 export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: RunCtx, byId: Map<string, DesignNode>, out: Map<string, DesignEdge[]>) {
@@ -215,7 +219,11 @@ export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: Ru
     s.visits++;
     ctx.stats.set(cur.id, s);
     visited.push(cur);
-    const outcome = def.process ? def.process(req, cur, ctx) : { kind: 'next' as const };
+    enteredNode(req, ctx, visited);
+    const here = cur; // `cur` may be reassigned by a fallback below
+    const startedAt = req.latencyMs;
+    let outcome: Outcome = def.process ? def.process(req, cur, ctx) : { kind: 'next' as const };
+    outcome = enforceCallTimeout(req, ctx, cur, def, startedAt, outcome);
 
     if (outcome.kind === 'stop') {
       if (outcome.status !== 'ok') {
@@ -263,18 +271,36 @@ export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: Ru
         }
         continue;
       }
-      req.status = 'error';
-      req.errorReason = outcome.reason;
-      break;
+      if (outcome.degrade) {
+        noCreditFor(req, ctx, visited, visited.length - 1);
+        outcome = failOpen(req, ctx, here.id);
+      }
+      else {
+        req.status = 'error';
+        req.errorReason = outcome.reason;
+        break;
+      }
     }
     const port = outcome.port;
-    const edges = out.get(cur.id) ?? [];
-    const e = port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
+    const edges = out.get(here.id) ?? [];
+    let e = port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
+    if (!e && port === 'fallback' && def.handleError) {
+      // breaker open and nothing wired to the fallback port
+      const primary = edges.find((x) => x.sourceHandle === 'primary');
+      const o = breakerOpenWithoutFallback(req, ctx, here.id, primary ? byId.get(primary.target) : undefined);
+      if (o.kind === 'error') {
+        req.status = 'error';
+        req.errorReason = o.reason;
+        break;
+      }
+      noCreditFor(req, ctx, visited, visited.length - 1);
+      e = primary;
+    }
     if (!e) {
       // dangling output: treat as the response
       if (!def.isSink && !def.isModel && req.servedBy === undefined && req.status === 'ok') {
         req.status = 'error';
-        req.errorReason = `no path from ${cur.label ?? cur.id} to a model`;
+        req.errorReason = `no path from ${here.label ?? here.id} to a model`;
       }
       break;
     }
@@ -292,6 +318,7 @@ export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: Ru
   }
   if (req.status === 'ok' || req.status === 'cached') {
     if (req.status === 'cached' && req.ttftMs === 0) req.ttftMs = req.latencyMs;
+    creditCompleted(req, ctx, visited);
     for (const n of visited) REGISTRY[n.type]?.onComplete?.(req, n, ctx);
   } else if (req.status !== 'blocked') {
     req.ttftMs = req.latencyMs;
@@ -410,7 +437,7 @@ export function simulate(design: Design, seed = 42): RunResult {
     } else {
       const cur = rolled.get(top) ?? { visits: 0, ms: 0, costUsd: 0, counters: {}, info: {} };
       cur.costUsd += s.costUsd;
-      for (const [k, v] of Object.entries(s.counters)) if (k.includes('MISS') || k.includes('retrieved') || k.includes('calls') || k.includes('tokens')) cur.counters[k] = (cur.counters[k] ?? 0) + v;
+      for (const [k, v] of Object.entries(s.counters)) if (ROLLED_UP.test(k)) cur.counters[k] = (cur.counters[k] ?? 0) + v;
       rolled.set(top, cur);
     }
   }

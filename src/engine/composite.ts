@@ -2,6 +2,7 @@
 // own state and stats under a namespaced id (`<outerId>/<innerId>`), so two copies never share a cache.
 import { COMPONENTS, REGISTRY } from './registry';
 import type { Category, ComponentDef, NodeInstance, Outcome, Params, RunCtx, SimRequest } from './types';
+import { breakerOpenWithoutFallback, creditCompleted, enforceCallTimeout, enteredNode, failOpen, noCreditFor } from './step';
 import { stats } from './util';
 
 export interface SavedNode {
@@ -66,6 +67,7 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
 
   return {
     type: compositeType(sc),
+    composite: true,
     family: sc.family,
     name: sc.name,
     category: sc.category,
@@ -105,13 +107,17 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
         if (cur.type === 'stage-out') return finish({ kind: 'next' });
         const def = REGISTRY[cur.type];
         if (!def) break;
+        const here = cur; // `cur` may be reassigned by a fallback below
         const inst = ns(node, cur);
         stats(ctx, inst.id).visits++;
         // inner spend() attributes ms to the outer trace step; keep the outer step as the owner
         const mark = req.trace.length;
         req.trace.push({ nodeId: inst.id, ms: 0 });
         visited.push(inst);
-        const o = def.process ? def.process(req, inst, ctx) : ({ kind: 'next' } as Outcome);
+        enteredNode(req, ctx, visited);
+        const startedAt = req.latencyMs;
+        let o = def.process ? def.process(req, inst, ctx) : ({ kind: 'next' } as Outcome);
+        o = enforceCallTimeout(req, ctx, inst, def, startedAt, o);
         req.trace.length = mark;
         if (o.kind === 'stop') return finish(o);
         if (o.kind === 'error') {
@@ -140,21 +146,34 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
             break;
           }
           if (handled && req.latencyMs <= ctx.timeoutMs) continue;
-          return finish(o);
+          if (handled || !o.degrade) return finish(o);
+          noCreditFor(req, ctx, visited, visited.length - 1);
+          o = failOpen(req, ctx, inst.id); // same rule as the inline walk
         }
-        const edges = out.get(cur.id) ?? [];
-        const e = o.port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === o.port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
+        const edges = out.get(here.id) ?? [];
+        let e = o.port ? edges.find((x) => (x.sourceHandle ?? def.outputs[0]?.id) === o.port) ?? (def.outputs.length <= 1 ? edges[0] : undefined) : edges[0];
+        if (!e && o.port === 'fallback' && def.handleError) {
+          // breaker open and nothing wired to the fallback port: same rule as the inline walk
+          const primary = edges.find((x) => x.sourceHandle === 'primary');
+          const target = primary ? byId.get(primary.target) : undefined;
+          const b = breakerOpenWithoutFallback(req, ctx, inst.id, target && ns(node, target));
+          if (b.kind === 'error') return finish(b);
+          noCreditFor(req, ctx, visited, visited.length - 1);
+          e = primary;
+        }
         if (!e) {
           // dangling output: same rule as the inline walk
           if (def.isSink || def.isModel || req.servedBy !== undefined) return finish({ kind: 'stop', status: 'ok' });
-          return finish({ kind: 'error', reason: `no path from ${cur.label ?? def.name} to a model`, retryable: false });
+          return finish({ kind: 'error', reason: `no path from ${here.label ?? def.name} to a model`, retryable: false });
         }
         cur = byId.get(e.target);
       }
       return finish({ kind: 'next' });
     },
     onComplete(req, node, ctx) {
-      for (const inst of visitedBy.get(req)?.get(node.id) ?? []) REGISTRY[inst.type]?.onComplete?.(req, inst, ctx);
+      const inner = visitedBy.get(req)?.get(node.id) ?? [];
+      creditCompleted(req, ctx, inner);
+      for (const inst of inner) REGISTRY[inst.type]?.onComplete?.(req, inst, ctx);
     },
   };
 }

@@ -3,6 +3,7 @@
 // when the retrieved context is first consumed (reranker, model, or stage output).
 import { SRC } from '../catalog';
 import type { ComponentDef, NodeInstance, RunCtx, SimRequest } from '../types';
+import { SERVICE_FAULT_DEFAULTS, serviceFault, serviceFaultParams, serviceSlowdown } from '../faults';
 import { bool, bump, num, spend, str } from '../util';
 import { contextManager } from './context';
 
@@ -32,6 +33,7 @@ export interface RagState {
   acl?: boolean; // ACL-aware retrieval
   tenantMix?: boolean; // index shared across users/tenants
   sparseSemantic: boolean; // learned sparse (SPLADE) handles paraphrases
+  down?: boolean; // a retrieval service failed and the request carried on without context
 }
 
 export function candidatesK(r: RagState): number {
@@ -122,8 +124,9 @@ export function finalizeRetrieval(req: SimRequest, ctx: RunCtx, nodeId: string) 
   if (r.kindMul?.[req.qkind] !== undefined) fail *= r.kindMul[req.qkind]!;
   if (r.corrective && fail < 1) fail *= r.web ? 0.45 : 0.75; // grader catches misses and retries / goes to web
   if (r.web && req.qkind === 'fresh') k = Math.max(k, 5);
-  const ok = (chunkSearch || (r.kg && r.graphQuery) || r.web) && !ctx.rng.chance(Math.min(1, fail));
-  req.ragChunks = Math.max(k, r.graphQuery ? 4 : 0);
+  if (r.down) k = 0; // a search service failed open: nothing reached the prompt
+  const ok = !r.down && (chunkSearch || (r.kg && r.graphQuery) || r.web) && !ctx.rng.chance(Math.min(1, fail));
+  req.ragChunks = r.down ? 0 : Math.max(k, r.graphQuery ? 4 : 0);
   req.ragChunkTokens = r.chunkTokens;
   req.retrievedTokens = Math.round(k * r.chunkTokens * (r.tokMul ?? 1));
   if (req.needsKnowledge) {
@@ -212,18 +215,26 @@ export const embedder: ComponentDef = {
   params: [
     { key: 'model', label: 'Model', kind: 'select', options: Object.entries(EMB).map(([k, v]) => ({ value: k, label: v.label })), prov: 'estimate' },
     { key: 'cache', label: 'Embedding cache', kind: 'toggle' },
+    ...serviceFaultParams(),
   ],
-  defaults: { model: 'small-api', cache: false },
+  defaults: { model: 'small-api', cache: false, ...SERVICE_FAULT_DEFAULTS },
   subtitle: (p) => EMB[str(p, 'model')]?.label ?? '',
   process(req, node, ctx) {
     const e = EMB[str(node.params, 'model')] ?? EMB['small-api'];
     const r = ragOf(req);
-    r.embedded = true;
-    r.embedFailMul = e.failMul;
+    if (r.down) return { kind: 'next' }; // search already failed open
     if (bool(node.params, 'cache') && req.exactRepeat) {
       spend(req, ctx, node, 0.8);
       bump(ctx, node.id, 'cache hit');
-    } else spend(req, ctx, node, e.ms * Math.max(0.5, ctx.rng.lognormal(1, 0.3)), (req.promptTokens * e.usdPerMTok) / 1e6);
+    } else {
+      const fault = serviceFault(req, node, ctx, 'embedding API');
+      if (fault) return fault;
+      const ms = e.ms * Math.max(0.5, ctx.rng.lognormal(1, 0.3));
+      spend(req, ctx, node, ms, (req.promptTokens * e.usdPerMTok) / 1e6);
+      serviceSlowdown(req, node, ctx, ms);
+    }
+    r.embedded = true;
+    r.embedFailMul = e.failMul;
     return { kind: 'next' };
   },
 };
@@ -244,8 +255,9 @@ export const vectorIndex: ComponentDef = {
     { key: 'ef', label: 'HNSW ef_search', kind: 'number', min: 8, max: 512, step: 8, log: true },
     { key: 'topK', label: 'Top-K', kind: 'number', min: 1, max: 200, step: 1, log: true },
     { key: 'corpus', label: 'Corpus size (chunks)', kind: 'number', min: 1000, max: 1000000000, step: 1000, log: true },
+    ...serviceFaultParams(),
   ],
-  defaults: { index: 'hnsw', ef: 32, topK: 5, corpus: 2000000 },
+  defaults: { index: 'hnsw', ef: 32, topK: 5, corpus: 2000000, ...SERVICE_FAULT_DEFAULTS },
   subtitle: (p) => `${String(p.index).toUpperCase()} · top-${p.topK}`,
   process(req, node, ctx) {
     const r = ragOf(req);
@@ -265,13 +277,17 @@ export const vectorIndex: ComponentDef = {
       ms = 1 + Math.log2(corpus) * 0.12 * Math.sqrt(ef / 16);
       ann = 1 - 0.06 * Math.pow(16 / ef, 1.2);
     }
+    if (r.down) return { kind: 'next' }; // an earlier search step already failed open
     if (!r.embedded) {
       ctx.warnings.add(`${node.id}: Vector Index has no Embedder upstream — it cannot search.`);
       bump(ctx, node.id, 'no query vector');
       return { kind: 'next' };
     }
+    const fault = serviceFault(req, node, ctx, 'vector DB');
+    if (fault) return fault;
     ms *= Math.max(0.5, ctx.rng.lognormal(1, 0.3));
     spend(req, ctx, node, ms);
+    serviceSlowdown(req, node, ctx, Math.max(ms, 20));
     r.dense = { ms, annRecall: ann, k: num(p, 'topK') };
     bump(ctx, node.id, 'searches');
     return { kind: 'next' };

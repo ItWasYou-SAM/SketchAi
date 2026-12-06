@@ -65,16 +65,20 @@ export const retryFallback: ComponentDef = {
     { key: 'backoffMs', label: 'Base backoff', kind: 'number', min: 50, max: 10000, step: 50, unit: 'ms', log: true },
     { key: 'breaker', label: 'Circuit breaker', kind: 'toggle' },
     { key: 'cooldownS', label: 'Breaker cool-down', kind: 'number', min: 1, max: 300, step: 1, unit: 's' },
+    { key: 'callTimeoutS', label: 'Per-call timeout', kind: 'number', min: 0, max: 120, step: 0.5, unit: 's', help: 'Abandon any call behind this node that takes longer, and retry it. 0 = wait forever (slow calls only hit the client timeout).' },
   ],
-  defaults: { maxRetries: 2, backoffMs: 500, breaker: true, cooldownS: 30 },
-  subtitle: (p) => `${p.maxRetries} retries${p.breaker ? ' · breaker' : ''}`,
+  defaults: { maxRetries: 2, backoffMs: 500, breaker: true, cooldownS: 30, callTimeoutS: 0 },
+  subtitle: (p) => `${p.maxRetries} retries${p.breaker ? ' · breaker' : ''}${Number(p.callTimeoutS) > 0 ? ` · ${p.callTimeoutS}s timeout` : ''}`,
   process(req, node, ctx) {
     const st = nodeState(ctx, node.id, () => ({ recent: [] as boolean[], openUntil: -1 }));
     const now = req.t + req.latencyMs / 1000;
+    req.callTimeoutMs = undefined; // the fallback path is not bound by the primary's timeout
     if (bool(node.params, 'breaker') && now < st.openUntil) {
       bump(ctx, node.id, 'breaker open → fallback');
       return { kind: 'next', port: 'fallback' };
     }
+    const t = Number(node.params.callTimeoutS) || 0;
+    if (t > 0) req.callTimeoutMs = t * 1000;
     return { kind: 'next', port: 'primary' };
   },
   handleError(req, node, ctx, attempt, reason, retryable) {
@@ -95,9 +99,10 @@ export const retryFallback: ComponentDef = {
       return { kind: 'retry', backoffMs: backoff };
     }
     bump(ctx, node.id, 'failovers');
+    req.callTimeoutMs = undefined;
     return { kind: 'fallback', port: 'fallback' };
   },
-  onComplete(req, node, ctx) {
+  onCallSuccess(req, node, ctx) {
     const st = nodeState(ctx, node.id, () => ({ recent: [] as boolean[], openUntil: -1 }));
     st.recent.push(true);
     if (st.recent.length > 20) st.recent.shift();

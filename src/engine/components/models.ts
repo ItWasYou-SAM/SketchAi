@@ -2,6 +2,7 @@ import { API_MODELS, GPUS, OPEN_MODELS, PRECISION, SRC, type Precision } from '.
 import { engineStatic, engineSteadyState, prefillSeconds, type EngineConfig, type EngineState, type EngineStatic } from '../serving';
 import type { ComponentDef, NodeInstance, RunCtx, SimRequest } from '../types';
 import { bool, bump, judge, nodeState, num, spend, stats, str } from '../util';
+import { INCIDENT_LABELS, incidentErrorRate, slowdownMs, type Incident } from '../faults';
 import { finalizeRetrieval } from './primitives';
 
 const INTERMEDIATE_OUT = 120; // tokens emitted per tool-calling step (estimate)
@@ -64,12 +65,8 @@ function incidentActive(p: NodeInstance['params'], req: SimRequest, ctx: RunCtx)
     const f = ctx.live ? (req.t % 120) / 120 : req.t / ctx.windowS;
     return f > 0.7 && f < 0.9 ? 1 : 0;
   }
-  const mode = str(p, 'incident');
   // live mode: incidents recur on a 2-minute cycle; batch mode: middle of the run
-  const frac = ctx.live ? (req.t % 120) / 120 : req.t / ctx.windowS;
-  if (mode === 'outage') return frac > 0.4 && frac < 0.6 ? 1 : 0;
-  if (mode === 'degraded') return 0.08;
-  return 0;
+  return incidentErrorRate(str(p, 'incident'), req, ctx);
 }
 
 // =====================================================================================
@@ -99,11 +96,8 @@ export const apiLlm: ComponentDef = {
     { key: 'errorRate', label: 'Baseline transient error rate', kind: 'number', min: 0, max: 20, step: 0.1, unit: '%', prov: 'estimate' },
     {
       key: 'incident', label: 'Incident simulation', kind: 'select',
-      options: [
-        { value: 'none', label: 'None' },
-        { value: 'degraded', label: 'Degraded: 8% overloaded errors' },
-        { value: 'outage', label: 'Full outage during middle 20% of run' },
-      ],
+      options: (Object.keys(INCIDENT_LABELS) as Incident[]).map((k) => ({ value: k, label: k === 'degraded' ? 'Degraded: 8% overloaded errors' : INCIDENT_LABELS[k] })),
+      help: 'Slowdown makes calls slow rather than failing: add a per-call timeout on a Retry node to turn them into retries.',
     },
   ],
   defaults: { model: 'claude-sonnet-5-5', fast: false, batch: false, itpm: 8000000, errorRate: 0.3, incident: 'none' },
@@ -195,6 +189,13 @@ export const apiLlm: ComponentDef = {
       bump(ctx, node.id, 'cache-read tokens', c.cachedTokens);
       bump(ctx, node.id, 'cache-write tokens', c.writeTokens);
       bump(ctx, node.id, 'output tokens', c.outTokens);
+    }
+    // slowdown incident: the provider answers, just much later (TTFT and decode both stretch)
+    const slow = batch ? 0 : slowdownMs(str(p, 'incident'), ms, req, ctx, 8000);
+    if (slow > 0) {
+      ttftAt += slow * (ttftAt / Math.max(1, ms));
+      ms += slow;
+      bump(ctx, node.id, 'slow responses');
     }
     if (batch) {
       ms += 30 * 60 * 1000 * Math.max(0.1, ctx.rng.lognormal(1, 0.8)); // batch results arrive in minutes–hours
