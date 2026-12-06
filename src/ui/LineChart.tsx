@@ -90,7 +90,7 @@ export function LineChart({ series, xLabel, yLabel, log = false, height = 200, x
         {hover !== null && (
           <>
             <line x1={tx(hover)} x2={tx(hover)} y1={pad.t} y2={H - pad.b} stroke={VIZ.ink2} />
-            {series.map((s) => (s.values[hover] !== undefined ? <circle key={s.name} cx={tx(hover)} cy={ty(s.values[hover])} r={4} fill={s.color} stroke="#ffffff" strokeWidth={2} /> : null))}
+            {series.map((s) => (s.values[hover] !== undefined ? <circle key={s.name} cx={tx(hover)} cy={ty(s.values[hover])} r={4} fill={s.color} stroke="var(--card)" strokeWidth={2} /> : null))}
           </>
         )}
       </svg>

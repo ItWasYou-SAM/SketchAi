@@ -1,10 +1,8 @@
 <div align="center">
 
-# ✏️ AKRITI
+# ✏️ SKETCH-AI
 
 ### Design AI systems from real parts. Push live traffic through them. Watch exactly where they break.
-
-<sub><b>Akriti</b> (आकृति) — Sanskrit for <i>form, shape, design</i>.</sub>
 
 <br />
 
@@ -31,7 +29,7 @@
 
 Everyone builds with LLMs. Almost no one gets to see what happens when **real traffic hits their design**: the retriever that quietly misses one question in five, the agent whose context balloons until it is rate-limited, the cache that answers the *wrong* question, the sandbox that wasn't there when a prompt injection landed.
 
-**Akriti is a hand-drawn system-design notebook that runs.** You wire components on a canvas, requests start flowing immediately, and the simulation shows you — node by node — latency, cost, accuracy, failures, attacks and the bottleneck.
+**Sketch-AI is a system-design sketchbook that runs.** You wire components on a canvas, requests start flowing immediately, and the simulation shows you — node by node — latency, cost, accuracy, failures, attacks and the bottleneck.
 
 <table>
 <tr>
@@ -89,6 +87,29 @@ Open **Model Lab** in the top bar. Five tabs:
 - **Train** — a tiny transformer block trained live in your browser.
 
 Nothing is downloaded: models are “run” as arithmetic and a performance model, not by loading weights.
+
+## ⌨️ Canvas controls
+
+| Keys / gesture | Does |
+|---|---|
+| Two-finger scroll (mouse wheel) | Pan; Shift+wheel pans sideways |
+| Pinch (Ctrl+scroll) | Zoom |
+| Ctrl+Z · Ctrl+Shift+Z or Ctrl+Y | Undo · redo (a whole drag is one step) |
+| Ctrl+C · Ctrl+X · Ctrl+V | Copy, cut, paste the selected parts and the wires between them |
+| Ctrl+K | Search parts: type to filter, read what each part does, ↑/↓ and Enter to add it (or click the search bar under the live numbers) |
+| Ctrl+A · Ctrl+D | Select every part · duplicate the selection |
+| Drag a part | Snaps into line with nearby parts (red guide); hold Alt to place it freely |
+| Shift+click · Shift+drag | Add to the selection · select with a box; two or more parts show the align bar |
+| Double-click the canvas | Write a note there (double-click a note to edit it; Ctrl+Enter or Esc to finish) |
+| Section button (bottom right) | Draw a named, coloured area; with parts selected it wraps them, and dragging it by its name moves them along |
+| Delete / Backspace | Remove the selection |
+| Esc · Space | Clear the selection · pause / resume the simulation |
+
+Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
+
+On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts drawer, part settings and the guide open over the canvas.
+
+Sketch-AI has one calm light theme: warm sand surfaces, soft hairline edges and one coral accent.
 
 ## 🗺️ The path (Learn)
 
@@ -194,7 +215,7 @@ npm run dev            # → http://localhost:3000
 |---|---|
 | `npm run check` | types + template checks + every stage passable + starter smoke tests + gradient check |
 | `npm run check:templates` | templates run like inline graphs, nest, swap, migrate and round-trip |
-| `npm run check:e2e` | drives the real UI (dev server on port 5318): build, vary, nest, swap, reload |
+| `npm run check:e2e` | drives the real UI (set `AISD_URL`, default http://localhost:3000): templates, lab, canvas feel, readable text on every page, phones and tablets, layout at six widths |
 | `npm run check:stages` | reference solution per stage, starter-fails check, ablation lessons |
 | `npm run check:families` | compares variants inside a family on identical traffic |
 | `npm run build` | production build (all routes prerendered) |
@@ -218,6 +239,12 @@ npm run video:cinematic     # capture → voice → edit  ⇒  media/deepseek-ha
 </details>
 
 ---
+
+### Deploying
+
+- **Link previews:** set `NEXT_PUBLIC_SITE_URL` to the site's address so preview images get absolute URLs. This isn't needed on Vercel, which provides the address itself.
+- **Analytics:** turn on **Analytics** in the Vercel project dashboard. The `<Analytics />` component in `src/app/layout.tsx` then reports page views, with no cookies. Off Vercel, nothing is sent.
+- **Preview card:** after a visual change, regenerate it with `AISD_URL=http://localhost:3000 npx tsx scripts/og-image.ts`.
 
 ## 🗂️ Project structure
 
@@ -243,12 +270,14 @@ scripts/                 checks, family comparisons, video pipeline
 
 ## 🎨 Design
 
-A hand-drawn notebook on purpose — system design should feel like sketching on a whiteboard, not filling in a form. Kalam + Patrick Hand, warm paper, pencil ink, wobbly borders, hard offset shadows, post-its and comic panels. Accessible underneath: visible focus rings, keyboard alternatives to drag-and-drop, reduced-motion support, and every icon labelled.
+Calm and quiet on purpose, after [breakscale](https://breakscale.tech) and [well-structured-queries](https://well-structured-queries.vercel.app): a warm sand page, off-white cards, 1px soft edges, one coral accent, Inter for the interface and JetBrains Mono for numbers. Parts are pastel windows in their own colours; handwriting is kept for notes on the canvas. Accessible underneath: text at 4.5:1 or better, visible focus rings, keyboard alternatives to drag-and-drop, reduced-motion support, and every icon labelled.
+
+The part search panel's layout is ported from the Search Modal in [VengeanceUI](https://github.com/Ashutoshx7/VengeanceUI) (MIT, © Ashutoshx7), rebuilt in this project's own CSS.
 
 ---
 
 <div align="center">
 
-<sub>Private preview · built with care, one sketch at a time ✏️</sub>
+<sub>Private preview · built with care</sub>
 
 </div>

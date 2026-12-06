@@ -2,22 +2,20 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { BookOpen, Boxes, Cpu, LayoutTemplate, Library as LibraryIcon, type LucideIcon } from 'lucide-react';
 
-const LINKS = [
-  { href: '/', label: 'Templates', match: (p: string) => p === '/' || p.startsWith('/templates') },
-  { href: '/sandbox', label: 'Sandbox', match: (p: string) => p === '/sandbox' },
-  { href: '/learn', label: 'Learn', match: (p: string) => p === '/learn' || p.startsWith('/stage') },
-  { href: '/lab', label: 'Model Lab', match: (p: string) => p === '/lab' },
-  { href: '/library', label: 'Library', match: (p: string) => p === '/library' },
+const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
+  { href: '/', label: 'Templates', Icon: LayoutTemplate, match: (p) => p === '/' || p.startsWith('/templates') },
+  { href: '/sandbox', label: 'Sandbox', Icon: Boxes, match: (p) => p === '/sandbox' },
+  { href: '/learn', label: 'Learn', Icon: BookOpen, match: (p) => p === '/learn' || p.startsWith('/stage') },
+  { href: '/lab', label: 'Model Lab', Icon: Cpu, match: (p) => p === '/lab' },
+  { href: '/library', label: 'Library', Icon: LibraryIcon, match: (p) => p === '/library' },
 ];
 
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 40 40" aria-hidden="true">
-      <path d="M6 30 L14 10 L22 26 L30 8 L35 30" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="14" cy="10" r="3.4" fill="#ff4d4d" stroke="currentColor" strokeWidth="2" />
-      <circle cx="30" cy="8" r="3.4" fill="#2d5da1" stroke="currentColor" strokeWidth="2" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element -- a small static mark; next/image adds nothing here
+    <img src="/brand/sketch-ai-mark.png" className="logo" width={40} height={40} alt="" aria-hidden="true" />
   );
 }
 
@@ -25,13 +23,14 @@ export function Brand() {
   const path = usePathname() ?? '/';
   return (
     <div className="float sketch-card brandbox">
-      <Link href="/" className="brand" aria-label="AISD home">
+      <Link href="/" className="brand" aria-label="Sketch-AI home">
         <Logo />
-        <b>AISD</b>
+        <b>Sketch-AI</b>
       </Link>
       <nav className="tabs" aria-label="Main">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={l.match(path) ? 'active' : ''} aria-current={l.match(path) ? 'page' : undefined}>
+            <l.Icon size={16} aria-hidden="true" />
             {l.label}
           </Link>
         ))}
@@ -40,12 +39,17 @@ export function Brand() {
   );
 }
 
-/** Static top bar for non-canvas pages. */
-export function PageBar({ children }: { children?: ReactNode }) {
+/** Full-width bar across the top of every page: brand and tabs. */
+export function AppBar({ children }: { children?: ReactNode }) {
   return (
-    <header className="pagebar">
+    <header className="appbar">
       <Brand />
       {children}
     </header>
   );
+}
+
+/** Top bar for pages without a canvas. */
+export function PageBar({ children }: { children?: ReactNode }) {
+  return <AppBar>{children}</AppBar>;
 }

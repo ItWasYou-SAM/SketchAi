@@ -1,23 +1,24 @@
 'use client';
-import { Background, BackgroundVariant, Controls, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, BackgroundVariant, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveSim } from '../engine/live';
-import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useHydrateProgress, useProgress } from '../progress';
 import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
 import { useTemplates } from '../templates';
-import { VariantBar } from './VariantBar';
-import { StagePanel } from './StagePanel';
+import { AlignBar, Guides, useAltToPlaceFreely } from './Alignment';
+import { copySelection, cutSelection, duplicate, initHistory, pasteText, redo, selectAll, undo } from '../editing';
 import { FlowEdge } from './FlowEdge';
-import { Hud, RightActions } from './Hud';
+import { ControlPill, Crumb, LiveCard } from './Hud';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
-import { LiveNode, NoteNode } from './LiveNode';
+import { LiveNode } from './LiveNode';
+import { NoteNode, SectionNode } from './CanvasNotes';
 import { Results } from './Results';
-import { Brand } from './TopBar';
-import { Tour } from './Tour';
+import { AppBar } from './TopBar';
+import { Stepper } from './Stepper';
+import { PartSearch } from './PartSearch';
 
-const nodeTypes = { component: LiveNode, note: NoteNode };
+const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
 const TICK_MS = 100;
 
@@ -79,11 +80,21 @@ function Canvas() {
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __aisdRf: unknown }).__aisdRf = rf;
   }, [rf]);
 
-  // leave room for the floating panels (palette left, HUD top, tour right, status bottom)
+  // frame the design in the room the overlays leave; on wide screens never so small the cards can't be read:
+  // a design too wide for that opens at READABLE zoom from its first part, and you pan for the rest
   const paletteOpen = useStore((s) => s.paletteOpen);
   const mode = useStore((s) => s.mode);
   useEffect(() => {
-    const fit = () => fitView({ padding: { top: '120px', bottom: '70px', left: paletteOpen ? '320px' : '40px', right: mode !== 'sandbox' ? '400px' : '60px' }, duration: 450, maxZoom: 1 });
+    const fit = async () => {
+      const pad = freeArea();
+      await fitView({ padding: pad, duration: 0, maxZoom: 1 });
+      const card = document.querySelector('.canvas-card')?.getBoundingClientRect();
+      if (!card || card.width < 900 || rf.getViewport().zoom >= READABLE) return;
+      const b = rf.getNodesBounds(rf.getNodes().filter((n) => n.type === 'component'));
+      const top = parseFloat(pad.top), bottom = parseFloat(pad.bottom);
+      const y = top + (card.height - top - bottom) / 2 - (b.y + b.height / 2) * READABLE;
+      rf.setViewport({ x: parseFloat(pad.left) - b.x * READABLE, y, zoom: READABLE }, { duration: 0 });
+    };
     const t = window.setTimeout(fit, 80);
     let r = 0;
     const onResize = () => {
@@ -96,7 +107,7 @@ function Canvas() {
       clearTimeout(r);
       window.removeEventListener('resize', onResize);
     };
-  }, [templateId, stageKey, paletteOpen, mode, fitView]);
+  }, [templateId, stageKey, paletteOpen, mode, fitView, rf]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -109,7 +120,16 @@ function Canvas() {
   );
 
   return (
-    <div className="canvas" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+    <div
+      className="canvas"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={onDrop}
+      onDoubleClick={(e) => {
+        // double-click on empty canvas writes a note there
+        if (!(e.target as HTMLElement).classList.contains('react-flow__pane')) return;
+        useStore.getState().addNote(screenToFlowPosition({ x: e.clientX, y: e.clientY - 12 }));
+      }}
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -120,15 +140,23 @@ function Canvas() {
         onConnect={onConnect}
         onNodeClick={(_, n) => n.type === 'component' && select(n.id)}
         onPaneClick={() => select(null)}
+        panOnScroll
+        panOnScrollMode={PanOnScrollMode.Free}
+        zoomOnScroll={false}
+        zoomOnPinch
+        zoomOnDoubleClick={false}
         minZoom={0.15}
         maxZoom={1.8}
         className="dark"
         proOptions={{ hideAttribution: true }}
         deleteKeyCode={['Backspace', 'Delete']}
+        multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
+        elevateNodesOnSelect={false}
       >
-        <Background variant={BackgroundVariant.Dots} gap={22} size={1.6} color="rgba(45,45,45,0.22)" />
-        <Controls showInteractive={false} position="bottom-right" />
+        <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
+        <Guides />
       </ReactFlow>
+      <AlignBar />
       {nodes.length === 0 && (
         <div className="canvas-empty">
           <h2>Design an AI system</h2>
@@ -140,43 +168,11 @@ function Canvas() {
   );
 }
 
-function StatusBar() {
-  const nodes = useStore((s) => s.nodes);
-  const edges = useStore((s) => s.edges);
-  const t = useStore((s) => s.snapshot?.system.t ?? 0);
-  const inFlight = useStore((s) => s.snapshot?.system.inFlight ?? 0);
-  const comps = nodes.filter((n) => n.type === 'component');
-  const byCat = CATEGORIES.map((c) => [c, comps.filter((n) => REGISTRY[n.data.type]?.category === c).length] as const).filter(([, n]) => n > 0);
-  return (
-    <div className="float statusbar">
-      <span>{comps.length} components</span>
-      <span className="muted">{byCat.map(([c, n]) => `${n} ${c.toLowerCase()}`).join(', ')}</span>
-      <span>{edges.length} connections</span>
-      <span>{Math.round(inFlight)} in flight</span>
-      <span>
-        Time <b>{t.toFixed(1)}s</b>
-      </span>
-    </div>
-  );
-}
-
 function Hints() {
   const sel = useStore((s) => s.selected);
   return (
     <div className="hints">
-      {sel ? (
-        <>
-          <span>Edit settings live</span>
-          <span>Delete to remove</span>
-          <span>Esc to deselect</span>
-        </>
-      ) : (
-        <>
-          <span>Drag from palette</span>
-          <span>Connect handles left → right</span>
-          <span>Space to pause</span>
-        </>
-      )}
+      {sel ? 'edit settings live · Delete to remove · Esc to deselect' : 'scroll to pan · pinch to zoom · drag parts in · double-click for a note · Space to pause'}
     </div>
   );
 }
@@ -251,35 +247,100 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
   return <DesignerInner mode={mode} />;
 }
 
+/** Smallest zoom the opening fit uses on wide screens, so card text stays readable. */
+const READABLE = 0.75;
+
+/** Room the overlays leave inside the canvas card (breadcrumb, parts drawer, step bar, controls), as fitView padding. */
+function freeArea() {
+  const card = document.querySelector('.canvas-card')?.getBoundingClientRect();
+  const W = card?.width ?? window.innerWidth, H = card?.height ?? window.innerHeight;
+  const ox = card?.left ?? 0, oy = card?.top ?? 0;
+  const box = (sel: string) => {
+    const e = document.querySelector(sel);
+    if (!e || getComputedStyle(e).display === 'none') return null;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 ? r : null;
+  };
+  let top = 72, left = 32, right = 32, bottom = 72;
+  const crumb = box('.crumb');
+  if (crumb) top = Math.max(top, crumb.bottom - oy + 24);
+  const lib = box('.library');
+  if (lib) left = Math.max(left, lib.right - ox + 24);
+  const low = [box('.stepper'), box('.control-pill')].filter((r): r is DOMRect => !!r);
+  for (const r of low) bottom = Math.max(bottom, oy + H - r.top + 20);
+  if (left + right > W * 0.66) left = right = 24;
+  if (top + bottom > H * 0.66) bottom = Math.max(24, H * 0.66 - top);
+  const px = (n: number) => `${Math.round(n)}px` as const;
+  return { top: px(top), bottom: px(bottom), left: px(left), right: px(right) };
+}
+
 function DesignerInner({ mode }: { mode: Mode }) {
   useLiveLoop();
+  useAltToPlaceFreely();
   useEffect(() => {
+    const stop = initHistory();
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
+      const el = e.target as HTMLElement;
+      const tag = el.tagName;
+      // typing in a field keeps the browser's own copy / paste / undo
+      const typing = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || el.isContentEditable;
       if (e.key === 'Escape') useStore.getState().select(null);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing && !document.querySelector('[role="dialog"]')) {
+        const k = e.key.toLowerCase();
+        const run: Record<string, () => void> = {
+          z: e.shiftKey ? redo : undo,
+          y: redo,
+          a: selectAll,
+          c: () => void copySelection(),
+          x: cutSelection,
+          d: duplicate,
+        };
+        // let the browser copy text the user has highlighted on a panel
+        if (k === 'c' && window.getSelection()?.toString()) return;
+        if (run[k]) {
+          e.preventDefault();
+          run[k]();
+        }
+        return;
+      }
       if (e.key === ' ' && tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         const s = useStore.getState();
         s.setPlaying(!s.playing);
       }
     };
+    // Ctrl/⌘+V: the paste event carries the clipboard without a permission prompt, including parts copied in another tab
+    const onPaste = (e: ClipboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || document.querySelector('[role="dialog"]')) return;
+      if (pasteText(e.clipboardData?.getData('text/plain'))) e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      stop();
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
   return (
     <ReactFlowProvider>
-      <div className="stage">
-        <Canvas />
-        <div className="top-row">
-          <Brand />
-          <Hud />
-          <RightActions />
-        </div>
-        <Hints />
-        <Library />
-        {mode === 'stage' ? <StagePanel /> : mode === 'template' ? <VariantBar /> : <Tour />}
-        <Inspector />
-        <StatusBar />
+      <div className={`stage shell mode-${mode}`}>
+        <AppBar />
+        <LiveCard />
+        <main className="canvas-card">
+          <Canvas />
+          {/* where you are, and the part search beside it */}
+          <div className="canvas-top">
+            <Crumb />
+            <PartSearch />
+          </div>
+          <Hints />
+          <Library />
+          <Inspector />
+          <ControlPill />
+          <Stepper />
+        </main>
         <Results />
         <Toast />
       </div>

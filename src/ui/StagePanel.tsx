@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { STAGES, evaluate } from '../engine/curriculum';
 import { packageComponent } from '../engine/stageDesign';
 import { useProgress } from '../progress';
-import { toDesign, useStore } from '../store';
+import { isCompact, toDesign, useStore } from '../store';
 import { useTemplates } from '../templates';
 import { STAGE_ICON } from './icons';
 
@@ -17,7 +17,8 @@ export function StagePanel() {
   const cleared = useProgress((s) => s.cleared);
   const saved = useProgress((s) => s.saved);
   const [hints, setHints] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
+  // on a phone the brief starts folded so the canvas is visible
+  const [collapsed, setCollapsed] = useState(isCompact);
   const [saving, setSaving] = useState(false);
   const stage = STAGES.find((s) => s.id === stageId);
   if (!stage) return null;

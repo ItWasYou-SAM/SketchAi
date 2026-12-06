@@ -15,16 +15,18 @@
     "check:live": "tsx scripts/live-smoke.ts",
     "check:templates": "tsx scripts/templates-check.ts",
     "check:lab": "tsx scripts/lab-check.ts",
-    "check:e2e": "tsx scripts/templates-e2e.ts && tsx scripts/lab-e2e.ts",
-    "check": "tsc --noEmit && tsx scripts/lab-check.ts && tsx scripts/templates-check.ts && tsx scripts/curriculum-check.ts && tsx scripts/smoke.ts > /dev/null && tsx scripts/gradcheck.ts",
+    "check:e2e": "tsx scripts/templates-e2e.ts && tsx scripts/lab-e2e.ts && tsx scripts/canvas-feel-e2e.ts && tsx scripts/theme-e2e.ts && tsx scripts/mobile-e2e.ts && tsx scripts/search-e2e.ts && tsx scripts/layout-audit.ts",
+    "check": "tsc --noEmit && tsx scripts/lab-check.ts && tsx scripts/editing-check.ts && tsx scripts/layout-check.ts && tsx scripts/align-check.ts && tsx scripts/notes-check.ts && tsx scripts/templates-check.ts && tsx scripts/curriculum-check.ts && tsx scripts/smoke.ts > /dev/null && tsx scripts/gradcheck.ts",
     "check:families": "tsx scripts/families.ts",
     "video": "tsx scripts/video/record.ts",
     "video:capture": "tsx scripts/video/capture.ts",
     "video:voice": ".venv-tts/bin/python scripts/video/voice.py",
     "video:edit": "tsx scripts/video/edit.ts",
-    "video:cinematic": "npm run video:capture && npm run video:voice && npm run video:edit"
+    "video:cinematic": "npm run video:capture && npm run video:voice && npm run video:edit",
+    "audit:layout": "tsx scripts/layout-audit.ts"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "@xyflow/react": "^13.0.3",
     "lucide-react": "^1.85.0",
     "next": "^16.4.6",

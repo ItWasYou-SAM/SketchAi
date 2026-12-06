@@ -1,10 +1,11 @@
 'use client';
 import { useReactFlow } from '@xyflow/react';
-import { ChevronDown, ChevronLeft, ChevronRight, PanelLeftOpen, Plus, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { STAGES } from '../engine/curriculum';
 import { CATEGORIES, COMPONENTS, FAMILIES } from '../engine/registry';
 import { CATEGORY_COLOR, LAYER_LABEL, type ComponentDef } from '../engine/types';
+import { kindHue } from './kindColor';
 import { useProgress } from '../progress';
 import { parseVariantType, wouldCycle } from '../engine/templateModel';
 import { useStore } from '../store';
@@ -38,7 +39,20 @@ export function useAvailable(): ComponentDef[] {
   }, [mode, stageId, saved, editing, templates]);
 }
 
-const isTemplatePart = (c: ComponentDef) => !!c.family?.startsWith('tpl:');
+/** Adds a part to the design (after the selected part, else before the output) and glides the camera to it. */
+export function useAddPart() {
+  const append = useStore((s) => s.appendComponent);
+  const { screenToFlowPosition, setCenter, getZoom } = useReactFlow();
+  return (type: string) => {
+    append(type, screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
+    // follow the build: glide the camera to the part just added
+    const st = useStore.getState();
+    const n = st.nodes.find((x) => x.id === st.selected);
+    if (n) setCenter(n.position.x + 125, n.position.y + 60, { zoom: Math.max(0.75, getZoom()), duration: 450 });
+  };
+}
+
+export const isTemplatePart = (c: ComponentDef) => !!c.family?.startsWith('tpl:');
 
 /** Variants of the same family that are available right now (for the in-node switcher). */
 export function useSiblings(def: ComponentDef | undefined): ComponentDef[] {
@@ -63,15 +77,7 @@ export function Library() {
   const setOpen = useStore((s) => s.setPaletteOpen);
   const mode = useStore((s) => s.mode);
   const available = useAvailable();
-  const append = useStore((s) => s.appendComponent);
-  const { screenToFlowPosition, setCenter, getZoom } = useReactFlow();
-  const add = (type: string) => {
-    append(type, screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 }));
-    // follow the build: glide the camera to the part just added
-    const st = useStore.getState();
-    const n = st.nodes.find((x) => x.id === st.selected);
-    if (n) setCenter(n.position.x + 136, n.position.y + 60, { zoom: Math.max(0.7, getZoom()), duration: 450 });
-  };
+  const add = useAddPart();
   const searching = q.trim().length > 0;
   // your own templates start open; built-in families start closed
   const isOpen = (g: Group) => searching || !!g.flat || (open[g.key] ?? isTemplatePart(g.items[0]));
@@ -96,12 +102,8 @@ export function Library() {
     return out;
   }, [q, available]);
 
-  if (!paletteOpen)
-    return (
-      <button className="float sketch-card palette-toggle" onClick={() => setOpen(true)}>
-        <PanelLeftOpen size={18} aria-hidden="true" /> Parts
-      </button>
-    );
+  // the toggle lives in the canvas breadcrumb
+  if (!paletteOpen) return null;
 
   const item = (c: ComponentDef) => (
     <div
@@ -111,7 +113,7 @@ export function Library() {
       tabIndex={0}
       role="button"
       aria-label={`${c.name}: drag onto the canvas or press Enter to add it`}
-      style={{ ['--c' as string]: CATEGORY_COLOR[c.category] }}
+      style={{ ['--c' as string]: CATEGORY_COLOR[c.category], ['--h' as string]: kindHue(c.type, c.category) }}
       onDragStart={(e) => {
         e.dataTransfer.setData('application/aisd', c.type);
         e.dataTransfer.effectAllowed = 'move';
