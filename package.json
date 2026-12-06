@@ -15,7 +15,7 @@
     "check:live": "tsx scripts/live-smoke.ts",
     "check:templates": "tsx scripts/templates-check.ts",
     "check:lab": "tsx scripts/lab-check.ts",
-    "check:e2e": "tsx scripts/templates-e2e.ts && tsx scripts/lab-e2e.ts && tsx scripts/canvas-feel-e2e.ts && tsx scripts/theme-e2e.ts && tsx scripts/mobile-e2e.ts && tsx scripts/search-e2e.ts && tsx scripts/export-e2e.ts && tsx scripts/layout-audit.ts",
+    "check:e2e": "tsx scripts/templates-e2e.ts && tsx scripts/lab-e2e.ts && tsx scripts/canvas-feel-e2e.ts && tsx scripts/theme-e2e.ts && tsx scripts/mobile-e2e.ts && tsx scripts/search-e2e.ts && tsx scripts/export-e2e.ts && tsx scripts/autosave-e2e.ts && tsx scripts/layout-audit.ts",
     "check": "tsc --noEmit && tsx scripts/lab-check.ts && tsx scripts/editing-check.ts && tsx scripts/layout-check.ts && tsx scripts/align-check.ts && tsx scripts/notes-check.ts && tsx scripts/export-check.ts && tsx scripts/templates-check.ts && tsx scripts/curriculum-check.ts && tsx scripts/smoke.ts > /dev/null && tsx scripts/gradcheck.ts",
     "check:families": "tsx scripts/families.ts",
     "video": "tsx scripts/video/record.ts",

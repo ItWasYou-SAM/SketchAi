@@ -44,8 +44,12 @@ export function fromFile(text: string): Opened {
   }
   if (!isObj(raw) || raw.format !== FORMAT || !isObj(raw.design)) return { ok: false, error: NOT_OURS };
   if (typeof raw.version !== 'number' || raw.version > VERSION) return { ok: false, error: 'This design was saved by a newer version of Sketch-AI. Reload the page and try again.' };
-  const d = raw.design;
-  if (!Array.isArray(d.nodes) || !Array.isArray(d.edges)) return { ok: false, error: NOT_OURS };
+  return checkDesign(raw.design, str(raw.name, 120).trim() || 'Untitled design');
+}
+
+/** Checks and cleans a design (from a file, a link or an autosave) before it goes on the canvas. Never throws. */
+export function checkDesign(d: unknown, name: string): Opened {
+  if (!isObj(d) || !Array.isArray(d.nodes) || !Array.isArray(d.edges)) return { ok: false, error: NOT_OURS };
   const notes = Array.isArray(d.annotations) ? d.annotations : [];
   if (d.nodes.length > MAX_PARTS || d.edges.length > MAX_PARTS * 4 || notes.length > MAX_PARTS) return { ok: false, error: 'This design is too large to open.' };
 
@@ -71,7 +75,7 @@ export function fromFile(text: string): Opened {
     text: str(a.text),
     ...(a.kind === 'section' ? { kind: 'section' as const, w: Math.max(80, num(a.w)), h: Math.max(60, num(a.h)), ...(typeof a.color === 'string' ? { color: str(a.color, 40) } : {}) } : {}),
   }));
-  return { ok: true, name: str(raw.name, 120).trim() || 'Untitled design', design: { nodes, edges, annotations } };
+  return { ok: true, name, design: { nodes, edges, annotations } };
 }
 
 // ---------------------------------------------------------------- share links

@@ -1,6 +1,6 @@
 'use client';
 import { useReactFlow } from '@xyflow/react';
-import { ChevronRight, FileBarChart, Lock, Maximize, Minus, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, RotateCcw, SkipForward } from 'lucide-react';
+import { Check, ChevronRight, FileBarChart, Lock, Maximize, Minus, PanelLeftClose, PanelLeftOpen, Pause, Play, Plus, RotateCcw, SkipForward } from 'lucide-react';
 import Link from 'next/link';
 import { CanvasTools } from './CanvasNotes';
 import { STAGES } from '../engine/curriculum';
@@ -8,6 +8,7 @@ import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useProgress } from '../progress';
 import { TEMPLATES } from '../engine/templates';
 import { useStore } from '../store';
+import { OPENED, openSandbox, resetSandbox } from '../sandboxSaves';
 import { fmtMs, fmtUsd } from './format';
 
 const MIN = 0.1;
@@ -137,8 +138,9 @@ export function ControlPill() {
 
 /** Top-left of the canvas: the parts drawer toggle and where you are (with the example picker in the sandbox). */
 export function Crumb() {
-  const { templateId, designName, loadTemplate, mode, stageId, loadStage, paletteOpen, setPaletteOpen, editing } = useStore();
+  const { templateId, designName, mode, stageId, loadStage, paletteOpen, setPaletteOpen, editing } = useStore();
   const dropDraft = useProgress((s) => s.dropDraft);
+  const hasSave = useProgress((s) => mode === 'sandbox' && !!s.sandbox.drafts[templateId]);
   const tpl = TEMPLATES.find((t) => t.id === templateId);
   const stage = STAGES.find((s) => s.id === stageId);
   return (
@@ -184,7 +186,7 @@ export function Crumb() {
             onChange={(e) => {
               // picking an example leaves the shared or opened design: drop its link from the address
               if (window.location.hash) history.replaceState(null, '', window.location.pathname);
-              loadTemplate(e.target.value);
+              openSandbox(e.target.value);
             }}
             title={templateId === 'file' ? 'Opened from a file or share link' : tpl?.blurb}
             aria-label="Example design"
@@ -197,6 +199,17 @@ export function Crumb() {
               </option>
             ))}
           </select>
+          {hasSave && (
+            <span className="crumb-saved" title="Your changes are saved in this browser and come back when you return">
+              <Check size={13} aria-hidden="true" />
+              Saved
+            </span>
+          )}
+          {hasSave && templateId !== OPENED && (
+            <button className="icon-btn" onClick={() => resetSandbox(templateId)} title="Reset to the original example (your changes to it are dropped)" aria-label="Reset to the original example">
+              <RotateCcw size={16} aria-hidden="true" />
+            </button>
+          )}
         </>
       )}
     </nav>

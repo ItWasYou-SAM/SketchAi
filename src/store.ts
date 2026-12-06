@@ -83,7 +83,7 @@ interface State {
   select: (id: string | null) => void;
   loadTemplate: (id: string) => void;
   /** Open a design from an .aisd file or a share link in the sandbox. */
-  loadDesign: (design: VariantDraft, name: string) => void;
+  loadDesign: (design: VariantDraft, name: string, templateId?: string) => void;
   loadStage: (stageId: string, fresh?: boolean) => void;
   /** Open a template variant (its unsaved draft if there is one, unless `fresh`). */
   loadVariant: (tid: string, vid: string, fresh?: boolean) => void;
@@ -122,6 +122,12 @@ function fromTemplate(id: string) {
     edges: m.edges.map<Edge>((e) => ({ ...e, type: 'flow' })),
     baselineRps: Number(traffic?.params.rps ?? 1),
   };
+}
+
+/** A sandbox example as it ships, in saved-design form (to tell an edited copy from the original). */
+export function exampleVariant(id: string): VariantDraft {
+  const t = fromTemplate(id);
+  return canvasToVariant(t.nodes, t.edges);
 }
 
 export function toDesign(nodes: FlowNode[], edges: Edge[]): Design {
@@ -378,7 +384,7 @@ export const useStore = create<State>((set, get) => ({
   },
   loadStage: (stageId, fresh) => set({ ...fromStage(stageId, fresh), mode: 'stage', editing: null, stageId, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
   loadTemplate: (id) => set({ ...fromTemplate(id), mode: 'sandbox', editing: null, stageId: null, templateId: id, selected: null, result: null, reportOpen: false, tourStep: TEMPLATES.find((t) => t.id === id)?.tour?.length && !isCompact() ? 0 : null, resetToken: get().resetToken + 1, playing: true }),
-  loadDesign: (design, name) => set({ ...fromVariantDraft(design), mode: 'sandbox', editing: null, stageId: null, templateId: 'file', designName: name, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
+  loadDesign: (design, name, templateId = 'file') => set({ ...fromVariantDraft(design), mode: 'sandbox', editing: null, stageId: null, templateId, designName: name, selected: null, result: null, reportOpen: false, tourStep: null, resetToken: get().resetToken + 1, playing: true }),
   setLoad: (rps) => {
     const src = get().nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
     if (src) get().updateParams(src.id, { rps: +rps.toPrecision(3) });

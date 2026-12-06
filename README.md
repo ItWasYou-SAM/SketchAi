@@ -108,6 +108,8 @@ Nothing is downloaded: models are “run” as arithmetic and a performance mode
 
 A `.aisd` file is plain JSON: `{ "format": "sketch-ai-design", "version": 1, "name", "savedAt", "design": { "nodes", "edges", "annotations" } }`, the same shape templates save (parts with their settings and positions, wires, notes and sections). A share link is that file compressed into the address after `#d=`. Parts saved only in your own browser (your templates) can't travel in a file or link yet; opening one elsewhere names the missing parts.
 
+The Sandbox autosaves in your browser (localStorage): each example keeps its own edits, a reload returns to the one you were on, and **Reset** (beside "Saved" in the breadcrumb) brings back the original. A design opened from a link or file is kept the same way. Learn stages and template edits were already saved as drafts. Clearing site data removes them; use **Save design file** to keep a copy elsewhere.
+
 Use ⌘ instead of Ctrl on a Mac. Keys typed into a text field stay with the field.
 
 On a phone or tablet, one finger pans and two fingers pinch to zoom. The parts drawer, part settings and the guide open over the canvas.
