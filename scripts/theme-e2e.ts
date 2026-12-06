@@ -21,10 +21,15 @@ const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribut
 /** Visible elements that paint a light background, and text that reads poorly against what is behind it. */
 const audit = (p: Page, dark: boolean) =>
   p.evaluate((dark) => {
-    // rgb()/rgba() report 0–255; color(srgb …) (from color-mix) reports 0–1
+    // any CSS colour (rgb, color(srgb …), oklch …) → [r, g, b, a] via a 1px canvas
+    const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
     const rgb = (c: string) => {
-      const v = (c.match(/[\d.]+/g) ?? []).map(Number);
-      return c.startsWith('color(') ? [v[0] * 255, v[1] * 255, v[2] * 255, v[3] ?? 1] : v;
+      cx.clearRect(0, 0, 1, 1);
+      cx.fillStyle = '#000';
+      cx.fillStyle = c;
+      cx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = cx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
     };
     const lum = ([r, g, b]: number[]) => {
       const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);

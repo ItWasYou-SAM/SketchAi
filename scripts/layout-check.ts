@@ -14,7 +14,7 @@ const at = (pos: Map<string, { x: number; y: number }>, id: string) => pos.get(i
 const chain = layoutColumns(['a', 'b', 'c'], [['a', 'b'], ['b', 'c']]);
 check('a chain runs left to right, one column apart', at(chain, 'a').x === 0 && at(chain, 'b').x === COLUMN && at(chain, 'c').x === 2 * COLUMN);
 check('a chain sits on one line', at(chain, 'a').y === at(chain, 'b').y && at(chain, 'b').y === at(chain, 'c').y);
-check('the column is 400px', COLUMN === 400);
+check('the column leaves a ~110px gap between 248px parts for the arrow and rate', COLUMN === 360);
 
 const fork = layoutColumns(['in', 'x', 'y', 'out'], [['in', 'x'], ['in', 'y'], ['x', 'out'], ['y', 'out']]);
 check('parallel parts share a column', at(fork, 'x').x === at(fork, 'y').x);

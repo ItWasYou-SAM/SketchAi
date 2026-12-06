@@ -25,7 +25,7 @@ export interface Template {
   tour?: TourStep[];
 }
 
-const X = 400; // column: a 272px part plus room for a readable connection
+const X = 360; // column: a 248px part plus room for a readable connection (matches layout.ts COLUMN)
 export const Y_SCALE = 1.6;
 
 export const TEMPLATES: Template[] = [

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { STAGES } from '../engine/curriculum';
 import { CATEGORIES, COMPONENTS, FAMILIES } from '../engine/registry';
 import { CATEGORY_COLOR, LAYER_LABEL, type ComponentDef } from '../engine/types';
+import { kindHue } from './kindColor';
 import { useProgress } from '../progress';
 import { parseVariantType, wouldCycle } from '../engine/templateModel';
 import { useStore } from '../store';
@@ -107,7 +108,7 @@ export function Library() {
       tabIndex={0}
       role="button"
       aria-label={`${c.name}: drag onto the canvas or press Enter to add it`}
-      style={{ ['--c' as string]: CATEGORY_COLOR[c.category] }}
+      style={{ ['--c' as string]: CATEGORY_COLOR[c.category], ['--h' as string]: kindHue(c.type, c.category) }}
       onDragStart={(e) => {
         e.dataTransfer.setData('application/aisd', c.type);
         e.dataTransfer.effectAllowed = 'move';

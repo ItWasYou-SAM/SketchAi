@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Provenance } from '../engine/catalog';
 import { REGISTRY } from '../engine/registry';
 import { CATEGORY_COLOR, type ComponentDef, type ParamDef, type Params } from '../engine/types';
+import { kindHue } from './kindColor';
 import { X } from 'lucide-react';
 import { IN_ID, OUT_ID } from '../engine/stageDesign';
 import { parseVariantType as tplOf } from '../engine/templateModel';
@@ -243,7 +244,7 @@ function Frag({ k, v }: { k: string; v: string }) {
 
 function Header({ def, title, onClose }: { def: ComponentDef; title: string; onClose: () => void }) {
   return (
-    <div className="insp-head" style={{ ['--c' as string]: CATEGORY_COLOR[def.category] }}>
+    <div className="insp-head" style={{ ['--c' as string]: CATEGORY_COLOR[def.category], ['--h' as string]: kindHue(def.type, def.category) }}>
       <span className="insp-glyph">
         <TypeIcon type={def.type} stageId={def.stageId} size={20} />
       </span>

@@ -128,12 +128,16 @@ await page.mouse.click(900, 160); // empty canvas, top right: clears the selecti
 const before = await nodesNow();
 const target = page.locator('.react-flow__node-component').nth(2);
 const grab = async () => { const b = (await target.boundingBox())!; return { x: b.x + 90, y: b.y + 12 }; };
+const DRAG_DEAD = 5;
 const dragBy = async (dy: number, alt = false) => {
   const g = await grab();
   if (alt) await page.keyboard.down('Alt');
   await page.mouse.move(g.x, g.y);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(g.x, g.y + (dy * i) / 8);
+  // React Flow ignores the first few px of a drag (click vs drag), so go that much further; one step per frame
+  const full = dy + Math.sign(dy) * DRAG_DEAD;
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(g.x, g.y + (full * i) / 8); await page.waitForTimeout(20); }
+  await page.waitForTimeout(60);
   const guides = await page.locator('.snap-guide').count();
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
@@ -144,7 +148,17 @@ const idx = 2;
 await dragBy(160);
 const away = (await nodesNow())[idx];
 check('dragging moves a part', Math.abs(away.y - before[idx].y) > 100, `${before[idx].y} → ${away.y}`);
-const guidesSeen = await dragBy(-160 + 3); // lands 3 screen px (under 4 flow px) short of the row
+// back up close to the row, then the last few screen px measured from where it really is (drops can snap to notes)
+// the canvas may refit after the viewport is set, so convert flow px with the zoom it really has
+const zoom = await page.evaluate(() => (window as unknown as { __aisdRf: { getViewport: () => { zoom: number } } }).__aisdRf.getViewport().zoom);
+await dragBy(-(away.y - before[idx].y) * zoom + 40);
+// small corrective drags, as a person would, each aiming 3 screen px short; once inside the snap zone it lands level
+let guidesSeen = 0;
+for (let i = 0; i < 4; i++) {
+  const off = (await nodesNow())[idx].y - before[idx].y;
+  if (off === 0) break;
+  guidesSeen = await dragBy(-off * zoom + Math.sign(off) * 3);
+} // stops 3 screen px (under 4 flow px) short
 const back = (await nodesNow())[idx];
 check('a part dropped near the row snaps level with it', back.y === before[idx].y, `${before[idx].y} vs ${back.y}`);
 check('a guide line shows while it lines up', guidesSeen > 0, String(guidesSeen));

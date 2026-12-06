@@ -1,8 +1,8 @@
 // Column layout for a design: each part sits one column after the farthest part feeding it, parts in a column
 // are stacked and centred, and a part fed by one input lines up with it, so connections run straight.
 
-/** Distance between columns: a 272px part plus room for a readable connection with its arrow. */
-export const COLUMN = 400;
+/** Distance between columns: a 248px part plus room for a readable connection with its arrow. */
+export const COLUMN = 360;
 /** Distance between parts stacked in one column. */
 export const ROW = 240;
 

@@ -2,19 +2,26 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { REGISTRY } from '../engine/registry';
-import { CATEGORY_COLOR } from '../engine/types';
 import { useStore, type FlowNode } from '../store';
 import { fmtMs } from './format';
 import { TypeIcon } from './icons';
+import { kindHue } from './kindColor';
 import { useSiblings } from './Library';
 
-export function Sparkline({ values, color, w = 92, h = 26 }: { values: number[]; color: string; w?: number; h?: number }) {
-  if (values.length < 2) return <svg width={w} height={h} />;
+export function Sparkline({ values, color, w = 92, h = 26, base }: { values: number[]; color: string; w?: number; h?: number; base?: string }) {
+  const floor = h - 1.5;
+  if (values.length < 2)
+    return (
+      <svg width={w} height={h} className="spark">
+        {base && <line x1={0} y1={floor} x2={w} y2={floor} stroke={base} strokeWidth={1} />}
+      </svg>
+    );
   const max = Math.max(1e-9, ...values);
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - 2 - (v / max) * (h - 4)}`).join(' ');
   return (
     <svg width={w} height={h} className="spark">
-      <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+      {base && <line x1={0} y1={floor} x2={w} y2={floor} stroke={base} strokeWidth={1} />}
+      <polyline points={pts} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
@@ -26,15 +33,15 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
   const swapType = useStore((s) => s.swapType);
   const siblings = useSiblings(REGISTRY[data.type]);
   if (!def) return null;
-  const color = CATEGORY_COLOR[def.category];
+  const hue = { ['--h' as string]: kindHue(def.type, def.category) };
   const outs = def.outputs;
   const tone = live?.tone ?? 'idle';
   if (def.sidecar)
     return (
-      <div className={`lnode sidecar ${selected ? 'selected' : ''}`} style={{ ['--c' as string]: color }}>
+      <div className={`lnode sidecar ${selected ? 'selected' : ''}`} style={hue}>
         <div className="lnode-head">
           <span className="lnode-glyph">
-            <TypeIcon type={def.type} size={17} />
+            <TypeIcon type={def.type} size={18} />
           </span>
           <div className="lnode-name">{data.label ?? def.name}</div>
         </div>
@@ -47,7 +54,7 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
       </div>
     );
   return (
-    <div className={`lnode ${def.category === 'Saved' ? 'is-saved' : ''} tone-${tone} ${selected ? 'selected' : ''} ${bottleneck ? 'is-bottleneck' : ''}`} style={{ ['--c' as string]: color }}>
+    <div className={`lnode ${def.category === 'Saved' ? 'is-saved' : ''} tone-${tone} ${selected ? 'selected' : ''} ${bottleneck ? 'is-bottleneck' : ''}`} style={hue}>
       {bottleneck && (
         <div className="bottleneck-tag">
           Bottleneck <span>{bottleneck.reason}</span>
@@ -56,7 +63,7 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
       {def.inputs && <Handle type="target" position={Position.Left} className="handle" />}
       <div className="lnode-head">
         <span className="lnode-glyph">
-          <TypeIcon type={def.type} stageId={def.stageId} size={17} />
+          <TypeIcon type={def.type} stageId={def.stageId} size={18} />
         </span>
         <div className="lnode-name">{data.label ?? def.name}</div>
         <span className={`status-dot dot-${tone}`} />
@@ -90,7 +97,7 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
             )}
           </div>
         </div>
-        <Sparkline values={live?.spark ?? []} color={tone === 'bad' ? 'var(--bad)' : tone === 'warn' ? 'var(--warn)' : 'var(--ink)'} />
+        <Sparkline values={live?.spark ?? []} w={72} h={24} base="var(--k-line)" color={tone === 'bad' ? 'var(--bad)' : tone === 'warn' ? 'var(--warn)' : 'var(--k-ink)'} />
       </div>
       <div className="lnode-bar">{live?.bar !== null && live?.bar !== undefined && <span style={{ width: `${Math.min(100, live.bar * 100)}%` }} />}</div>
       {outs.map((o, i) => (

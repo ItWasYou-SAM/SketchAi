@@ -8,9 +8,9 @@ export const BG_KEY = 'akriti-bg';
 /** Background presets per theme; the first is the default. */
 export const BACKGROUNDS: Record<Theme, { id: string; name: string; color: string }[]> = {
   light: [
-    { id: 'paper', name: 'Paper', color: '#fdfbf7' },
+    { id: 'paper', name: 'Paper', color: '#f6f3ee' },
     { id: 'white', name: 'White', color: '#ffffff' },
-    { id: 'sand', name: 'Sand', color: '#f3f0e9' },
+    { id: 'sand', name: 'Sand', color: '#efe9de' },
     { id: 'mist', name: 'Mist', color: '#f1f5f9' },
     { id: 'mint', name: 'Mint', color: '#effaf3' },
     { id: 'blush', name: 'Blush', color: '#fdf2f4' },

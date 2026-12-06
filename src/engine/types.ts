@@ -216,21 +216,26 @@ export type Category =
   | 'Product'
   | 'Infra';
 
-export const CATEGORY_COLOR: Record<Category, string> = {
-  Saved: '#ff4d4d',
-  Traffic: '#8b9cf7',
-  Model: '#f7a35c',
-  Prompt: '#b794f4',
-  Ingestion: '#9ae6b4',
-  Retrieval: '#68d391',
-  Agents: '#ed64a6',
-  Harness: '#f687b3',
-  Safety: '#f56565',
-  Evaluation: '#4fd1c5',
-  Serving: '#63b3ed',
-  Product: '#f6e05e',
-  Infra: '#a0aec0',
+/** Hue (OKLCH degrees) for each layer. Every part's colours come from its hue at fixed lightness and chroma
+ *  (tint, border, ink), so all layers read as one family; parts within a layer get nearby hues (see kindHue). */
+export const CATEGORY_HUE: Record<Category, number> = {
+  Saved: 25,
+  Traffic: 295,
+  Model: 68,
+  Prompt: 322,
+  Ingestion: 140,
+  Retrieval: 188,
+  Agents: 350,
+  Harness: 268,
+  Safety: 12,
+  Evaluation: 165,
+  Serving: 232,
+  Product: 100,
+  Infra: 250,
 };
+
+/** The layer's mid-tone (borders, markers). */
+export const CATEGORY_COLOR = Object.fromEntries(Object.entries(CATEGORY_HUE).map(([k, h]) => [k, `oklch(0.6 0.125 ${h})`])) as Record<Category, string>;
 
 export const LAYER_LABEL: Record<Category, string> = {
   Saved: 'Your components',
