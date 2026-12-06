@@ -55,7 +55,7 @@ for (const [label, dev] of [['phone', devices['iPhone 13']], ['tablet', devices[
     const card = (await p.locator('.canvas-card').boundingBox())!;
     check(`${label} ${path}: the canvas card takes most of the first screen`, card.height >= p.viewportSize()!.height * 0.55, String(card.height));
     check(`${label} ${path}: at least half the canvas is clear`, free >= 0.5, `${Math.round(free * 100)}%`);
-    const hud = p.locator('.hud');
+    const hud = p.locator('.livebar');
     const clipped = await hud.evaluate((e) => e.scrollWidth > e.clientWidth + 2);
     check(`${label} ${path}: the stats bar fits`, !clipped);
     const small = await p.evaluate(() =>
@@ -95,9 +95,12 @@ for (const [label, dev] of [['phone', devices['iPhone 13']], ['tablet', devices[
   // stage brief is a bottom sheet that can fold away
   await p.goto(`${BASE}/stage/retrieval`, { waitUntil: 'networkidle' });
   await p.locator('.react-flow__node').first().waitFor();
-  const sp = await p.locator('.stage-panel').boundingBox();
+  check(`${label}: the stage brief starts folded into the bottom bar`, !(await p.locator('.guide-drawer').isVisible()));
+  await p.getByRole('button', { name: 'Show the guide' }).tap();
+  await p.waitForTimeout(300);
+  const sp = await p.locator('.guide-drawer').boundingBox();
   const cc2 = (await p.locator('.canvas-card').boundingBox())!;
-  check(`${label}: the stage brief comes below the canvas`, !!sp && sp.y >= cc2.y + cc2.height, JSON.stringify(sp));
+  check(`${label}: and opens inside the canvas when asked`, !!sp && sp.y >= cc2.y && sp.y + sp.height <= cc2.y + cc2.height + 1 && (await p.locator('.guide-drawer .stage-panel').isVisible()), JSON.stringify(sp));
   check(`${label}: no page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
   await ctx.close();
 }

@@ -1129,3 +1129,67 @@ input[type='range'] { accent-color: var(--red); }
 .lib-glyph, .insp-glyph { background: var(--card); border: 1.5px solid var(--k-edge, var(--line)); color: var(--k-ink); border-radius: 9px; transform: rotate(-4deg); box-shadow: 0 2px 6px -3px color-mix(in srgb, var(--shadow-color) 35%, transparent); }
 .lib-item:hover .lib-glyph { transform: rotate(0deg); }
 .lnode > .react-flow__handle { top: 62px; }
+
+/* =====================================================================
+   Layout v3: live numbers in a slim bar under the app bar; the canvas gets the full width; the guide folds
+   into the bottom step bar; part settings float over the canvas's right edge only while a part is selected.
+   ===================================================================== */
+.stage.shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 10px; }
+.livebar { display: flex; align-items: center; gap: 18px; min-height: 58px; padding: 6px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow-x: auto; scrollbar-width: none; }
+.livebar::-webkit-scrollbar { display: none; }
+.lb-load { display: flex; flex-direction: column; flex: 0 0 auto; line-height: 1.15; }
+.lb-label { font-size: 11.5px; color: var(--ink-3); display: inline-flex; gap: 4px; align-items: center; }
+.lb-rps { display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.livebar .hud-rps { font-size: 22px; }
+.livebar .muted { font-size: 12.5px; }
+.livebar .hud-slider { flex: 0 1 260px; min-width: 170px; display: block; margin: 0; }
+.livebar .hud-slider input { width: 100%; }
+.livebar .hud-ticks { font-size: 10.5px; }
+.livebar .hud-metrics { display: flex; align-items: center; gap: 18px; flex: 0 0 auto; padding: 0 0 0 16px; margin: 0; border-left: 1px solid var(--line); }
+.livebar .hud-metric { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.livebar .hud-metric b { font-size: 15px; }
+.livebar .hud-metric.big b { font-size: 21px; }
+.livebar .hud-metric span { font-size: 11px; }
+.lb-end { display: flex; align-items: center; gap: 12px; margin-left: auto; flex: 0 0 auto; }
+.livebar .statusbar { position: static; display: flex; gap: 10px; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-3); background: none; border: 0; box-shadow: none; padding: 0; white-space: nowrap; }
+.livebar .hud-note { position: static; font-size: 11.5px; }
+
+/* guide drawer above the step bar */
+.stepper { gap: 10px; }
+.guide-toggle { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2); font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background 0.15s var(--ease), color 0.15s var(--ease); }
+.guide-toggle:hover { background: var(--paper-2); color: var(--ink); }
+.guide-toggle.on { background: color-mix(in srgb, var(--red) 12%, var(--card)); border-color: color-mix(in srgb, var(--red) 30%, var(--line)); color: var(--red-ink); }
+.guide-drawer { position: absolute; left: 12px; bottom: 60px; z-index: 17; width: min(400px, calc(100% - 24px)); max-height: calc(100% - 140px); overflow-y: auto; animation: drawer-up 0.22s var(--ease); scrollbar-width: thin; }
+@keyframes drawer-up { from { opacity: 0; transform: translateY(8px); } }
+.guide-drawer > * { position: static !important; width: auto !important; max-height: none !important; margin: 0 !important; animation: none !important; display: block; }
+/* beside the parts drawer when it is open; on phones the guide covers it instead */
+.canvas-card:has(.library) .guide-drawer { left: 314px; width: min(400px, calc(100% - 326px)); }
+
+/* part settings over the canvas's right edge */
+.shell .inspector { position: absolute !important; top: 12px; right: 12px; bottom: 64px; width: min(340px, calc(100% - 24px)); max-height: none; z-index: 18; overflow-y: auto; display: flex; animation: drawer-in 0.2s var(--ease); }
+@keyframes drawer-in { from { opacity: 0; transform: translateX(8px); } }
+.canvas-card:not(:has(.stepper)) .inspector { bottom: 12px; }
+
+@media (max-width: 900px) {
+  .livebar { gap: 14px; min-height: 52px; padding: 6px 10px; }
+  .livebar .hud-slider { min-width: 140px; }
+  .livebar .statusbar { display: none; }
+  .shell .inspector { top: auto; bottom: 58px; left: 8px; right: 8px; width: auto; max-height: 62%; }
+  .guide-drawer { left: 8px; right: 8px; width: auto; bottom: 56px; max-height: calc(100% - 120px); }
+}
+@media (max-width: 700px) {
+  .gt-label { display: none; }
+}
+.shell .inspector { bottom: 112px; }
+.canvas-card:not(:has(.stepper)) .inspector { bottom: 64px; }
+@media (max-width: 900px) { .shell .inspector { bottom: 58px; } }
+@media (max-width: 700px) {
+  .livebar { flex-wrap: wrap; gap: 6px 14px; overflow: hidden; }
+  .livebar .hud-slider { flex: 1 1 140px; }
+  .livebar .hud-metrics { order: 3; flex: 1 1 100%; justify-content: space-between; gap: 10px; padding: 4px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .livebar .hud-metric:nth-child(n + 5) { display: none; }
+  .livebar .hud-metric.big b { font-size: 17px; }
+  .lb-end { margin-left: 0; }
+  .livebar .btn-label { display: none; }
+}
+@media (max-width: 900px) { .canvas-card:has(.library) .guide-drawer { left: 8px; width: auto; } .canvas-card:has(.guide-drawer) .library { display: none; } }

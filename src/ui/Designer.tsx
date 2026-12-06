@@ -7,8 +7,6 @@ import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../
 import { useTemplates } from '../templates';
 import { AlignBar, Guides, useAltToPlaceFreely } from './Alignment';
 import { copySelection, cutSelection, duplicate, initHistory, pasteText, redo, selectAll, undo } from '../editing';
-import { VariantBar } from './VariantBar';
-import { StagePanel } from './StagePanel';
 import { FlowEdge } from './FlowEdge';
 import { ControlPill, Crumb, LiveCard } from './Hud';
 import { Inspector } from './Inspector';
@@ -18,7 +16,6 @@ import { NoteNode, SectionNode } from './CanvasNotes';
 import { Results } from './Results';
 import { AppBar } from './TopBar';
 import { Stepper } from './Stepper';
-import { Tour } from './Tour';
 
 const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
 const edgeTypes = { flow: FlowEdge };
@@ -82,11 +79,21 @@ function Canvas() {
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __aisdRf: unknown }).__aisdRf = rf;
   }, [rf]);
 
-  // leave room for the floating panels (palette left, HUD top, tour right, status bottom)
+  // frame the design in the room the overlays leave; on wide screens never so small the cards can't be read:
+  // a design too wide for that opens at READABLE zoom from its first part, and you pan for the rest
   const paletteOpen = useStore((s) => s.paletteOpen);
   const mode = useStore((s) => s.mode);
   useEffect(() => {
-    const fit = () => fitView({ padding: freeArea(), duration: 450, maxZoom: 1 });
+    const fit = async () => {
+      const pad = freeArea();
+      await fitView({ padding: pad, duration: 0, maxZoom: 1 });
+      const card = document.querySelector('.canvas-card')?.getBoundingClientRect();
+      if (!card || card.width < 900 || rf.getViewport().zoom >= READABLE) return;
+      const b = rf.getNodesBounds(rf.getNodes().filter((n) => n.type === 'component'));
+      const top = parseFloat(pad.top), bottom = parseFloat(pad.bottom);
+      const y = top + (card.height - top - bottom) / 2 - (b.y + b.height / 2) * READABLE;
+      rf.setViewport({ x: parseFloat(pad.left) - b.x * READABLE, y, zoom: READABLE }, { duration: 0 });
+    };
     const t = window.setTimeout(fit, 80);
     let r = 0;
     const onResize = () => {
@@ -99,7 +106,7 @@ function Canvas() {
       clearTimeout(r);
       window.removeEventListener('resize', onResize);
     };
-  }, [templateId, stageKey, paletteOpen, mode, fitView]);
+  }, [templateId, stageKey, paletteOpen, mode, fitView, rf]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -239,6 +246,9 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
   return <DesignerInner mode={mode} />;
 }
 
+/** Smallest zoom the opening fit uses on wide screens, so card text stays readable. */
+const READABLE = 0.75;
+
 /** Room the overlays leave inside the canvas card (breadcrumb, parts drawer, step bar, controls), as fitView padding. */
 function freeArea() {
   const card = document.querySelector('.canvas-card')?.getBoundingClientRect();
@@ -316,19 +326,16 @@ function DesignerInner({ mode }: { mode: Mode }) {
     <ReactFlowProvider>
       <div className={`stage shell mode-${mode}`}>
         <AppBar />
+        <LiveCard />
         <main className="canvas-card">
           <Canvas />
           <Crumb />
           <Hints />
           <Library />
+          <Inspector />
           <ControlPill />
           <Stepper />
         </main>
-        <aside className="side-col" aria-label="Brief, live numbers and settings">
-          {mode === 'stage' ? <StagePanel /> : mode === 'template' ? <VariantBar /> : <Tour />}
-          <Inspector />
-          <LiveCard />
-        </aside>
         <Results />
         <Toast />
       </div>

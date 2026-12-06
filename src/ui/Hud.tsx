@@ -26,7 +26,7 @@ function Metric({ label, value, tone, big }: { label: string; value: string; ton
   );
 }
 
-/** Right column: offered load, the live numbers, the report button and a one-line status. */
+/** Bar under the app bar: offered load, the live numbers, a one-line status and the report button. */
 export function LiveCard() {
   const rps = useStore((s) => {
     const src = s.nodes.find((n) => n.type === 'component' && REGISTRY[n.data.type]?.isSource);
@@ -41,22 +41,13 @@ export function LiveCard() {
   const failTone = !sys ? undefined : sys.failing > 0.05 ? 'bad' : sys.failing > 0.01 ? 'warn' : 'ok';
   const accTone = !sys ? undefined : sys.accuracy < 0.8 ? 'bad' : sys.accuracy < 0.92 ? 'warn' : 'ok';
   return (
-    <section className="sketch-card side-card live-card hud" aria-label="Live numbers">
-      <header className="side-head">
-        <span className="side-title">Live</span>
-        <button className="btn btn-primary btn-sm" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis" aria-label={mode === 'stage' ? 'Report' : 'Full report'}>
-          <FileBarChart size={15} aria-hidden="true" /> <span className="btn-label">{reporting ? 'Analyzing…' : mode === 'stage' ? 'Report' : 'Full report'}</span>
-        </button>
-      </header>
-      <div className="hud-load">
-        <div className="hud-load-top">
-          <span>Offered load {locked && <Lock size={12} aria-label="fixed by the stage" />}</span>
-        </div>
-        <div className="hud-load-row">
-          <b className="hud-rps">{rps >= 100 ? rps.toFixed(0) : rps.toPrecision(2)}</b>
-          <span className="muted">req/s</span>
+    <section className="livebar" aria-label="Live numbers">
+      <div className="lb-load">
+        <span className="lb-label">Offered load {locked && <Lock size={11} aria-label="fixed by the stage" />}</span>
+        <span className="lb-rps">
+          <b className="hud-rps">{rps >= 100 ? rps.toFixed(0) : rps.toPrecision(2)}</b> <span className="muted">req/s</span>
           <span className="mult" title="relative to the template's baseline">{(rps / Math.max(1e-9, baseline)).toFixed(1)}×</span>
-        </div>
+        </span>
       </div>
       <div className="hud-slider">
         <input type="range" min={0} max={1000} value={toSlider(rps)} onChange={(e) => setLoad(fromSlider(Number(e.target.value)))} aria-label="Offered load" disabled={locked} title={locked ? 'Stage scenarios use fixed traffic — try any load in the Sandbox' : undefined} />
@@ -76,12 +67,17 @@ export function LiveCard() {
         <Metric label="Spend" value={sys ? `${fmtUsd(sys.spendPerHr)}/h` : '—'} />
         <Metric label="Accuracy" value={sys && sys.accuracy > 0 ? `${(sys.accuracy * 100).toFixed(0)}%` : '—'} tone={accTone} />
       </div>
-      <StatusLine />
-      {weight > 1 && (
-        <div className="hud-note" title="At very high load each simulated request stands for several real ones; queueing, cost and rates are weighted accordingly.">
-          1 sim = {weight} req
-        </div>
-      )}
+      <div className="lb-end">
+        <StatusLine />
+        {weight > 1 && (
+          <span className="hud-note" title="At very high load each simulated request stands for several real ones; queueing, cost and rates are weighted accordingly.">
+            1 sim = {weight} req
+          </span>
+        )}
+        <button className="btn btn-primary btn-sm" onClick={() => runReport(true)} disabled={reporting} title="Run a seeded Monte-Carlo and open the full analysis" aria-label={mode === 'stage' ? 'Report' : 'Full report'}>
+          <FileBarChart size={15} aria-hidden="true" /> <span className="btn-label">{reporting ? 'Analyzing…' : mode === 'stage' ? 'Report' : 'Full report'}</span>
+        </button>
+      </div>
     </section>
   );
 }

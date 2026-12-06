@@ -19,9 +19,9 @@ for (const [w, h] of WIDTHS) {
       const out: string[] = [];
       if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`page scrolls sideways by ${document.documentElement.scrollWidth - innerWidth}px`);
       // things that must show all their content
-      for (const e of document.querySelectorAll('.hud, .crumb, .control-pill, .brandbox, .statusbar, button, a.btn')) if (vis(e) && e.scrollWidth > e.clientWidth + 2) out.push(`clipped: ${name(e)} “${(e.textContent ?? '').trim().slice(0, 30)}”`);
+      for (const e of document.querySelectorAll('.crumb, .control-pill, .brandbox, .statusbar, button, a.btn')) if (vis(e) && e.scrollWidth > e.clientWidth + 2) out.push(`clipped: ${name(e)} “${(e.textContent ?? '').trim().slice(0, 30)}”`);
       // floating panels must not sit on each other
-      const floats = [...document.querySelectorAll('.crumb, .library, .control-pill, .stepper, .align-bar, .hints, .appbar, .side-col')].filter(vis);
+      const floats = [...document.querySelectorAll('.crumb, .library, .inspector, .guide-drawer, .control-pill, .stepper, .align-bar, .hints, .appbar, .livebar')].filter(vis);
       for (let i = 0; i < floats.length; i++)
         for (let j = i + 1; j < floats.length; j++) {
           if (floats[i].contains(floats[j]) || floats[j].contains(floats[i])) continue;
