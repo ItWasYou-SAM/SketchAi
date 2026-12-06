@@ -1,4 +1,5 @@
 import { Analytics } from '@vercel/analytics/next';
+import { HEAD_SCRIPT } from '../ui/appearance';
 import type { Metadata, Viewport } from 'next';
 import { Kalam, Patrick_Hand } from 'next/font/google';
 import type { ReactNode } from 'react';
@@ -30,14 +31,13 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_SCRIPT = `(function(){try{var s=localStorage.getItem('${'akriti-theme'}');var t=s==='dark'||s==='light'?s:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="light" className={`${heading.variable} ${body.variable}`} suppressHydrationWarning>
       <head>
         {/* the saved theme, else the system's, set before the first paint so dark mode never flashes light */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: HEAD_SCRIPT }} />
       </head>
       <body>
         <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">

@@ -2,14 +2,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { ThemeToggle } from './ThemeToggle';
+import { BookOpen, Boxes, Cpu, LayoutTemplate, Library as LibraryIcon, type LucideIcon } from 'lucide-react';
+import { AppearanceMenu, ThemeToggle } from './ThemeToggle';
 
-const LINKS = [
-  { href: '/', label: 'Templates', match: (p: string) => p === '/' || p.startsWith('/templates') },
-  { href: '/sandbox', label: 'Sandbox', match: (p: string) => p === '/sandbox' },
-  { href: '/learn', label: 'Learn', match: (p: string) => p === '/learn' || p.startsWith('/stage') },
-  { href: '/lab', label: 'Model Lab', match: (p: string) => p === '/lab' },
-  { href: '/library', label: 'Library', match: (p: string) => p === '/library' },
+const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
+  { href: '/', label: 'Templates', Icon: LayoutTemplate, match: (p) => p === '/' || p.startsWith('/templates') },
+  { href: '/sandbox', label: 'Sandbox', Icon: Boxes, match: (p) => p === '/sandbox' },
+  { href: '/learn', label: 'Learn', Icon: BookOpen, match: (p) => p === '/learn' || p.startsWith('/stage') },
+  { href: '/lab', label: 'Model Lab', Icon: Cpu, match: (p) => p === '/lab' },
+  { href: '/library', label: 'Library', Icon: LibraryIcon, match: (p) => p === '/library' },
 ];
 
 export function Logo() {
@@ -30,21 +31,30 @@ export function Brand() {
       <nav className="tabs" aria-label="Main">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} className={l.match(path) ? 'active' : ''} aria-current={l.match(path) ? 'page' : undefined}>
+            <l.Icon size={16} aria-hidden="true" />
             {l.label}
           </Link>
         ))}
       </nav>
-      <ThemeToggle />
     </div>
   );
 }
 
-/** Static top bar for non-canvas pages. */
-export function PageBar({ children }: { children?: ReactNode }) {
+/** Full-width bar across the top of every page: brand and tabs, then appearance controls on the right. */
+export function AppBar({ children }: { children?: ReactNode }) {
   return (
-    <header className="pagebar">
+    <header className="appbar">
       <Brand />
       {children}
+      <div className="appbar-right">
+        <AppearanceMenu />
+        <ThemeToggle />
+      </div>
     </header>
   );
+}
+
+/** Top bar for pages without a canvas. */
+export function PageBar({ children }: { children?: ReactNode }) {
+  return <AppBar>{children}</AppBar>;
 }

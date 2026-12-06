@@ -771,3 +771,112 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
   .brand b { display: none; }
   .logo { width: 30px; height: 30px; }
 }
+
+/* =====================================================================
+   Structure (after well-structured-queries): a full-width app bar; the canvas as one big card with a breadcrumb,
+   a parts drawer, a control pill and a step bar; a right column of stacked cards. Hand-drawn look unchanged.
+   ===================================================================== */
+.appbar { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 14px; position: sticky; top: 0; z-index: 40; background: var(--paper); border-bottom: 1.5px solid var(--faint); }
+.appbar .brandbox { flex: 1 1 auto; min-width: 0; padding: 0; background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+.appbar-right { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.tabs a { gap: 6px; }
+.tabs a.active { background: var(--red); color: var(--on-accent); border-radius: 10px 12px 10px 12px; }
+.tabs a.active:hover { background: var(--red-hover); color: var(--on-accent); }
+
+/* appearance menu */
+.appearance { position: relative; }
+.appearance-pop { position: absolute; right: 0; top: calc(100% + 8px); width: 270px; padding: 12px 14px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
+.ap-label { font-family: var(--font-heading); font-weight: 700; font-size: 14px; color: var(--ink-2); text-transform: capitalize; }
+.ap-seg { display: flex; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; }
+.ap-seg button { flex: 1; min-height: 36px; border: 0; background: var(--card); cursor: pointer; font-size: 15px; }
+.ap-seg button + button { border-left: 2px solid var(--line); }
+.ap-seg button.on { background: var(--postit); font-weight: 700; }
+.ap-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.ap-swatch { aspect-ratio: 1; min-width: 32px; min-height: 32px; border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); }
+[data-theme='dark'] .ap-swatch { color: #f3f4f6; }
+.ap-swatch[aria-checked='true'] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--red); }
+.ap-note { margin: 0; font-size: 13px; color: var(--ink-3); }
+
+/* shell */
+.stage.shell { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 0 12px 12px; overflow: hidden; }
+.shell > .appbar { grid-column: 1 / -1; margin: 0 -12px; }
+.canvas-card { position: relative; min-height: 0; min-width: 0; border: 2.5px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; background: var(--paper); }
+.shell .canvas { position: absolute; inset: 0; }
+
+/* right column of cards */
+.side-col { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 8px 2px; scrollbar-width: thin; }
+.shell .side-col > * { position: static !important; width: auto !important; max-height: none !important; flex: 0 0 auto; animation: none; margin: 0; }
+.shell .side-col > .tour, .shell .side-col > .stage-panel, .shell .side-col > .variant-bar { display: block; }
+.shell .side-col > .inspector { display: flex; overflow: visible; }
+.side-card { padding: 14px 16px; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.side-title { font-family: var(--font-heading); font-weight: 700; font-size: 19px; }
+.btn-sm { min-height: 34px; padding: 3px 12px; font-size: 15px; }
+.shell .live-card.hud { display: block; padding: 14px 16px; }
+.shell .live-card .hud-load-top { display: flex; }
+.shell .live-card .hud-slider { width: auto; margin: 6px 0 4px; display: block; }
+.shell .live-card .hud-slider input { width: 100%; }
+.shell .live-card .hud-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 12px; margin: 12px 0 0; }
+.shell .live-card .hud-metric { display: flex; align-items: flex-start; }
+.shell .live-card .hud-metric.big { grid-column: 1 / -1; }
+.shell .live-card .statusbar { position: static; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; padding: 8px 0 0; border-top: 2px dashed var(--faint); font-size: 13px; color: var(--ink-2); background: none; box-shadow: none; border-radius: 0; }
+.shell .live-card .hud-note { position: static; margin-top: 4px; }
+
+/* canvas overlays */
+.crumb { position: absolute; top: 12px; left: 12px; z-index: 16; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; max-width: calc(100% - 24px); }
+.crumb .icon-btn.on { background: var(--postit); }
+.crumb-num { font-family: var(--font-mono); font-size: 12px; padding: 1px 6px; border: 1.5px solid var(--faint); border-radius: 6px; color: var(--ink-2); }
+.crumb-up { color: var(--ink-2); text-decoration: none; white-space: nowrap; }
+.crumb-up:hover { color: var(--ink); }
+.crumb-sep { color: var(--ink-3); flex: 0 0 auto; }
+.crumb-here { font-family: var(--font-heading); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.crumb-select { min-width: 0; max-width: 280px; border: 0; background: transparent; font-family: var(--font-heading); font-weight: 700; font-size: 16px; cursor: pointer; }
+.shell .library { top: 64px; left: 12px; bottom: 64px; width: 290px; z-index: 15; }
+.shell .hints { top: auto; right: auto; left: 16px; bottom: 62px; display: block; transform: none; font-size: 13px; color: var(--ink-3); }
+.control-pill { position: absolute; right: 12px; bottom: 62px; z-index: 14; display: flex; align-items: center; gap: 1px; padding: 3px 6px; border-radius: 14px; }
+.control-pill .icon-btn { min-width: 36px; min-height: 36px; border-radius: 10px; }
+.control-pill .icon-btn.on { background: var(--postit); }
+.control-pill .speed { font-family: var(--font-heading); font-weight: 700; font-size: 15px; }
+.pill-sep { width: 2px; height: 22px; background: var(--faint); margin: 0 4px; border-radius: 1px; }
+.control-pill .canvas-tools { position: static; display: flex; gap: 1px; padding: 0; border: 0; box-shadow: none; background: transparent; border-radius: 0; }
+.shell .align-bar { top: 12px; bottom: auto; }
+.canvas-card:not(:has(.stepper)) .control-pill { bottom: 12px; }
+.canvas-card:not(:has(.stepper)) .hints { bottom: 16px; }
+.canvas-card:not(:has(.stepper)) .library { bottom: 12px; }
+
+/* step bar along the bottom of the canvas */
+.stepper { position: absolute; left: 0; right: 0; bottom: 0; z-index: 13; height: 50px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 10px; background: var(--card); border-top: 2px solid var(--faint); }
+.stepper ol { flex: 1; min-width: 0; display: flex; align-items: center; list-style: none; margin: 0; padding: 0; overflow-x: auto; scrollbar-width: none; }
+.stepper ol::-webkit-scrollbar { display: none; }
+.stepper li { display: flex; align-items: center; flex: 0 0 auto; }
+.step-line { width: 24px; height: 2px; background: var(--faint); margin: 0 4px; }
+.step { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border: 0; border-radius: 999px; background: transparent; color: var(--ink-2); white-space: nowrap; font-size: 15px; cursor: pointer; text-decoration: none; min-height: 36px; }
+.step:hover { color: var(--ink); background: var(--paper-2); }
+.step-n { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; font-family: var(--font-heading); font-weight: 700; font-size: 13px; }
+.step.active { background: color-mix(in srgb, var(--red) 16%, var(--card)); color: var(--ink); font-weight: 700; }
+.step.active .step-n { background: var(--red); border-color: var(--red); color: var(--on-accent); }
+.step.done .step-n { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.step.locked { opacity: 0.45; cursor: default; }
+.step-next { flex: 0 0 auto; border: 2px solid var(--faint); }
+
+/* phones and tablets: the page scrolls; the canvas card first, then the cards */
+@media (max-width: 900px) {
+  .stage.shell { position: static; display: flex; flex-direction: column; min-height: 100dvh; overflow: visible; padding: 0 8px 12px; gap: 10px; }
+  .shell > .appbar { margin: 0 -8px; padding: 4px 8px; }
+  .shell .canvas-card { flex: none; height: 64dvh; }
+  .shell .side-col { overflow: visible; padding: 0; }
+  .shell .library { top: 60px !important; left: 8px !important; right: 8px !important; bottom: 58px; width: auto; height: auto; max-height: none; }
+  .shell .crumb-select { max-width: 46vw; }
+  .shell .hints { display: none; }
+}
+@media (max-width: 700px) {
+  .control-pill .speed, .control-pill [aria-label='Step one simulated second'], .control-pill [aria-label='Zoom in'], .control-pill [aria-label='Zoom out'] { display: none; }
+  .step:not(.active) .step-label { display: none; }
+  .step:not(.active) { padding-right: 3px; }
+  .appbar .tabs a { padding: 6px 8px; }
+}
+.canvas-card:has(.library) .hints { display: none; }
+/* the parts drawer ends above the control pill so they never meet on narrow canvases */
+.shell .library { bottom: 114px; }
+.canvas-card:not(:has(.stepper)) .library { bottom: 64px; }
+@media (max-width: 900px) { .shell .library { bottom: 58px !important; } }

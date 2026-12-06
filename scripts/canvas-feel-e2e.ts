@@ -44,7 +44,7 @@ await page.waitForTimeout(400);
 b = await vp();
 check('pinch / ctrl+wheel zooms', b.zoom > a.zoom * 1.05, JSON.stringify({ a, b }));
 const hints = await page.locator('.hints').innerText();
-check('the hints explain the gestures', /Scroll to pan/.test(hints) && /Pinch/.test(hints), hints);
+check('the hints explain the gestures', /scroll to pan/i.test(hints) && /pinch/i.test(hints), hints);
 
 // ------------------------------------------------------------------ grid
 check('the canvas background is a faint square grid', (await page.locator('.react-flow__background pattern path, .react-flow__background pattern line').count()) > 0 && (await page.locator('.react-flow__background circle').count()) === 0);
@@ -122,9 +122,9 @@ if (await search.isVisible().catch(() => false)) {
 // ------------------------------------------------------------------ alignment: snapping guides, Alt, align bar
 type N = { id: string; type: string; position: { x: number; y: number }; selected?: boolean };
 const nodesNow = () => page.evaluate(() => (window as unknown as { __aisd: { useStore: { getState: () => { nodes: N[] } } } }).__aisd.useStore.getState().nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, x: n.position.x, y: n.position.y })));
-await page.mouse.click(1300, 820);
 await page.evaluate(() => (window as unknown as W).__aisdRf.setViewport({ x: 60, y: 260, zoom: 0.8 }));
 await page.waitForTimeout(400);
+await page.mouse.click(900, 160); // empty canvas, top right: clears the selection
 const before = await nodesNow();
 const target = page.locator('.react-flow__node-component').nth(2);
 const grab = async () => { const b = (await target.boundingBox())!; return { x: b.x + 90, y: b.y + 12 }; };

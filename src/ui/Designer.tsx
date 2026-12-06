@@ -1,8 +1,7 @@
 'use client';
-import { Background, BackgroundVariant, Controls, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { Background, BackgroundVariant, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveSim } from '../engine/live';
-import { CATEGORIES, REGISTRY } from '../engine/registry';
 import { useHydrateProgress, useProgress } from '../progress';
 import { canvasToVariant, fromVariant, toDesign, useStore, type Mode } from '../store';
 import { useTemplates } from '../templates';
@@ -11,13 +10,14 @@ import { copySelection, cutSelection, duplicate, initHistory, pasteText, redo, s
 import { VariantBar } from './VariantBar';
 import { StagePanel } from './StagePanel';
 import { FlowEdge } from './FlowEdge';
-import { Hud, RightActions } from './Hud';
+import { ControlPill, Crumb, LiveCard } from './Hud';
 import { Inspector } from './Inspector';
 import { Library } from './Library';
 import { LiveNode } from './LiveNode';
-import { CanvasTools, NoteNode, SectionNode } from './CanvasNotes';
+import { NoteNode, SectionNode } from './CanvasNotes';
 import { Results } from './Results';
-import { Brand } from './TopBar';
+import { AppBar } from './TopBar';
+import { Stepper } from './Stepper';
 import { Tour } from './Tour';
 
 const nodeTypes = { component: LiveNode, note: NoteNode, section: SectionNode };
@@ -146,11 +146,9 @@ function Canvas() {
         elevateNodesOnSelect={false}
       >
         <Background variant={BackgroundVariant.Lines} gap={24} lineWidth={1} color="var(--grid-line)" />
-        <Controls showInteractive={false} position="bottom-right" orientation="horizontal" />
         <Guides />
       </ReactFlow>
       <AlignBar />
-      <CanvasTools />
       {nodes.length === 0 && (
         <div className="canvas-empty">
           <h2>Design an AI system</h2>
@@ -162,45 +160,11 @@ function Canvas() {
   );
 }
 
-function StatusBar() {
-  const nodes = useStore((s) => s.nodes);
-  const edges = useStore((s) => s.edges);
-  const t = useStore((s) => s.snapshot?.system.t ?? 0);
-  const inFlight = useStore((s) => s.snapshot?.system.inFlight ?? 0);
-  const comps = nodes.filter((n) => n.type === 'component');
-  const byCat = CATEGORIES.map((c) => [c, comps.filter((n) => REGISTRY[n.data.type]?.category === c).length] as const).filter(([, n]) => n > 0);
-  return (
-    <div className="float statusbar">
-      <span>{comps.length} components</span>
-      <span className="muted">{byCat.map(([c, n]) => `${n} ${c.toLowerCase()}`).join(', ')}</span>
-      <span>{edges.length} connections</span>
-      <span>{Math.round(inFlight)} in flight</span>
-      <span>
-        Time <b>{t.toFixed(1)}s</b>
-      </span>
-    </div>
-  );
-}
-
 function Hints() {
   const sel = useStore((s) => s.selected);
   return (
     <div className="hints">
-      {sel ? (
-        <>
-          <span>Edit settings live</span>
-          <span>Delete to remove</span>
-          <span>Esc to deselect</span>
-        </>
-      ) : (
-        <>
-          <span>Scroll to pan</span>
-          <span>Pinch or Ctrl+scroll to zoom</span>
-          <span>Drag from palette</span>
-          <span>Double-click for a note</span>
-          <span>Space to pause</span>
-        </>
-      )}
+      {sel ? 'edit settings live · Delete to remove · Esc to deselect' : 'scroll to pan · pinch to zoom · drag parts in · double-click for a note · Space to pause'}
     </div>
   );
 }
@@ -275,26 +239,24 @@ export function Designer({ mode = 'sandbox', stageId, variant }: { mode?: Mode; 
   return <DesignerInner mode={mode} />;
 }
 
-/** Room the floating panels leave on the canvas, measured from the page, as fitView padding. */
+/** Room the overlays leave inside the canvas card (breadcrumb, parts drawer, step bar, controls), as fitView padding. */
 function freeArea() {
-  const W = window.innerWidth, H = window.innerHeight;
+  const card = document.querySelector('.canvas-card')?.getBoundingClientRect();
+  const W = card?.width ?? window.innerWidth, H = card?.height ?? window.innerHeight;
+  const ox = card?.left ?? 0, oy = card?.top ?? 0;
   const box = (sel: string) => {
     const e = document.querySelector(sel);
     if (!e || getComputedStyle(e).display === 'none') return null;
     const r = e.getBoundingClientRect();
     return r.width > 0 ? r : null;
   };
-  const tops = [...document.querySelectorAll('.top-row > *')].map((e) => e.getBoundingClientRect().bottom);
-  let top = Math.max(80, ...tops) + 24, left = 32, right = 32, bottom = 64;
-  for (const sel of ['.library', '.stage-panel', '.tour', '.inspector']) {
-    const r = box(sel);
-    if (!r) continue;
-    // a bottom sheet (touch layout) takes the bottom; a side panel takes its side
-    if (r.width > W * 0.8) bottom = Math.max(bottom, H - r.top + 24);
-    else if (r.left < W / 2) left = Math.max(left, r.right + 24);
-    else right = Math.max(right, W - r.left + 24);
-  }
-  // never squeeze the design into less than a third of the screen
+  let top = 72, left = 32, right = 32, bottom = 72;
+  const crumb = box('.crumb');
+  if (crumb) top = Math.max(top, crumb.bottom - oy + 24);
+  const lib = box('.library');
+  if (lib) left = Math.max(left, lib.right - ox + 24);
+  const low = [box('.stepper'), box('.control-pill')].filter((r): r is DOMRect => !!r);
+  for (const r of low) bottom = Math.max(bottom, oy + H - r.top + 20);
   if (left + right > W * 0.66) left = right = 24;
   if (top + bottom > H * 0.66) bottom = Math.max(24, H * 0.66 - top);
   const px = (n: number) => `${Math.round(n)}px` as const;
@@ -352,18 +314,21 @@ function DesignerInner({ mode }: { mode: Mode }) {
   }, []);
   return (
     <ReactFlowProvider>
-      <div className="stage">
-        <Canvas />
-        <div className="top-row">
-          <Brand />
-          <Hud />
-          <RightActions />
-        </div>
-        <Hints />
-        <Library />
-        {mode === 'stage' ? <StagePanel /> : mode === 'template' ? <VariantBar /> : <Tour />}
-        <Inspector />
-        <StatusBar />
+      <div className={`stage shell mode-${mode}`}>
+        <AppBar />
+        <main className="canvas-card">
+          <Canvas />
+          <Crumb />
+          <Hints />
+          <Library />
+          <ControlPill />
+          <Stepper />
+        </main>
+        <aside className="side-col" aria-label="Brief, live numbers and settings">
+          {mode === 'stage' ? <StagePanel /> : mode === 'template' ? <VariantBar /> : <Tour />}
+          <Inspector />
+          <LiveCard />
+        </aside>
         <Results />
         <Toast />
       </div>

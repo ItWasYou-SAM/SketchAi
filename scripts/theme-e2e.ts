@@ -96,6 +96,31 @@ for (const scheme of ['dark', 'light'] as const) {
   await p.context().close();
 }
 
+// ------------------------------------------------------------------ appearance menu: background colour per theme
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
+  const p = await ctx.newPage();
+  await p.addInitScript('window.__name = (f) => f');
+  await p.goto(`${BASE}/sandbox`, { waitUntil: 'networkidle' });
+  const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const start = await bg();
+  await p.getByRole('button', { name: 'Appearance' }).click();
+  await p.getByRole('radio', { name: 'Mint' }).click();
+  check('picking a background colour repaints the page', (await bg()) === 'rgb(239, 250, 243)', await bg());
+  await p.reload({ waitUntil: 'networkidle' });
+  check('the background colour survives a reload', (await bg()) === 'rgb(239, 250, 243)', await bg());
+  await p.getByRole('button', { name: 'Appearance' }).click();
+  await p.getByRole('radio', { name: 'Dark' }).click();
+  check('each theme keeps its own background (dark is its default)', (await bg()) === 'rgb(17, 24, 39)', await bg());
+  await p.getByRole('radio', { name: 'Light' }).click();
+  check('switching back brings the chosen light background', (await bg()) === 'rgb(239, 250, 243)', await bg());
+  await p.getByRole('radio', { name: 'Paper' }).click();
+  check('choosing the default background resets it', (await bg()) === start, `${await bg()} vs ${start}`);
+  await p.keyboard.press('Escape');
+  check('Escape closes the menu', !(await p.getByRole('dialog', { name: 'Appearance' }).isVisible()));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(failed ? `\n${failed} THEME CHECK(S) FAILED` : '\nALL THEME CHECKS PASS');
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,6 @@
 'use client';
 import { useReactFlow } from '@xyflow/react';
-import { ChevronDown, ChevronLeft, ChevronRight, PanelLeftOpen, Plus, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { STAGES } from '../engine/curriculum';
 import { CATEGORIES, COMPONENTS, FAMILIES } from '../engine/registry';
@@ -96,12 +96,8 @@ export function Library() {
     return out;
   }, [q, available]);
 
-  if (!paletteOpen)
-    return (
-      <button className="float sketch-card palette-toggle" onClick={() => setOpen(true)}>
-        <PanelLeftOpen size={18} aria-hidden="true" /> Parts
-      </button>
-    );
+  // the toggle lives in the canvas breadcrumb
+  if (!paletteOpen) return null;
 
   const item = (c: ComponentDef) => (
     <div
