@@ -328,7 +328,7 @@ function cleanTemplate(raw: unknown, i: number, skipped: string[]): Template | n
       name: str(v.name, `v${j + 1}`),
       notes: typeof v.notes === 'string' ? v.notes : undefined,
       nodes: (v.nodes as Record<string, unknown>[]).map((n) => ({ id: n.id as string, type: n.type as string, params: isObj(n.params) ? (n.params as SavedNode['params']) : {}, label: typeof n.label === 'string' ? n.label : undefined, x: Number(n.x) || 0, y: Number(n.y) || 0 })),
-      edges: (v.edges as Record<string, unknown>[]).map((e, k) => ({ id: str(e.id, `e${k}`), source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null })),
+      edges: (v.edges as Record<string, unknown>[]).map((e, k) => ({ id: str(e.id, `e${k}`), source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null, ...(typeof e.targetHandle === 'string' ? { targetHandle: e.targetHandle } : {}) })),
       annotations: Array.isArray(v.annotations)
         ? (v.annotations as Record<string, unknown>[]).filter(isObj).map((a): Annotation => {
             const base = { x: Number(a.x) || 0, y: Number(a.y) || 0, text: String(a.text ?? '') };

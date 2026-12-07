@@ -61,7 +61,7 @@ export function packageComponent(stage: Stage, design: Design, positions: Record
     glyph: stage.save.glyph,
     createdAt: Date.now(),
     nodes: inner,
-    edges: design.edges.filter((e) => e.source !== IN_ID).map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle })),
+    edges: design.edges.filter((e) => e.source !== IN_ID).map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle })),
     entry: entryEdge.target,
     metrics,
   };

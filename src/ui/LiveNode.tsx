@@ -2,6 +2,8 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { memo } from 'react';
 import { REGISTRY } from '../engine/registry';
+import { attachSide } from '../engine/attach';
+import { ATTACH, isAttachEdge } from '../engine/ports';
 import { useStore, type FlowNode } from '../store';
 import { fmtMs } from './format';
 import { TypeIcon } from './icons';
@@ -39,12 +41,49 @@ function WindowDots({ tone }: { tone?: string }) {
   );
 }
 
+const SIDE_POS = { left: Position.Left, top: Position.Top, bottom: Position.Bottom } as const;
+
+/** Connection points on all four sides. A part with one output can send it from any side, and any side takes
+ *  connections in (drag from a part to another: the line flows the way you drag). On a part with several labelled
+ *  outputs those stay on the right and the other sides are inputs. */
+function SideHandles({ outs, inputs }: { outs: { id: string }[]; inputs: boolean }) {
+  if (outs.length === 1)
+    return (
+      <>
+        {/* older saved lines name no input handle; this one, under the left point, is where they land */}
+        {inputs && <Handle type="target" position={Position.Left} className="handle handle-legacy" isConnectableStart={false} />}
+        {/* the right-hand point first: a line that names no output handle leaves from it */}
+        <Handle id={outs[0].id} type="source" position={Position.Right} className="handle" />
+        {(['left', 'top', 'bottom'] as const).map((s) => (
+          <Handle key={s} id={s} type="source" position={SIDE_POS[s]} className="handle" />
+        ))}
+      </>
+    );
+  if (!inputs) return null;
+  return (
+    <>
+      <Handle type="target" position={Position.Left} className="handle" />
+      <Handle id="top" type="target" position={Position.Top} className="handle" />
+      <Handle id="bottom" type="target" position={Position.Bottom} className="handle" />
+      {outs.length === 0 && <Handle id="right" type="target" position={Position.Right} className="handle" />}
+    </>
+  );
+}
+
+/** A tool or prompt cache has one connection point, facing its host: on top when it hangs under an agent, at the
+ *  bottom when it sits over a model. A part still chained from an older design keeps its chain points too. */
+function AttachHandle({ id, type }: { id: string; type: string }) {
+  const hostSide = useStore((s) => s.edges.find((e) => e.target === id && isAttachEdge(e))?.sourceHandle ?? attachSide(type));
+  return <Handle id={ATTACH} type="target" position={hostSide === 'top' ? Position.Bottom : Position.Top} className="handle handle-attach" title="Plug into an agent or model" />;
+}
+
 function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
   const def = REGISTRY[data.type];
   const live = useStore((s) => s.snapshot?.nodes[id]);
   const bottleneck = useStore((s) => s.snapshot?.bottleneck?.nodeId === id ? s.snapshot.bottleneck : null);
   const swapType = useStore((s) => s.swapType);
   const siblings = useSiblings(REGISTRY[data.type]);
+  const chained = useStore((s) => !!REGISTRY[data.type]?.attach && s.edges.some((e) => (e.source === id || e.target === id) && !isAttachEdge(e)));
   if (!def) return null;
   const hue = { ['--h' as string]: kindHue(def.type, def.category) };
   const outs = def.outputs;
@@ -68,13 +107,14 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
       </div>
     );
   return (
-    <div className={`lnode ${def.category === 'Saved' ? 'is-saved' : ''} tone-${tone} ${selected ? 'selected' : ''} ${bottleneck ? 'is-bottleneck' : ''}`} style={hue}>
+    <div className={`lnode ${def.attach ? 'is-attached' : ''} ${def.category === 'Saved' ? 'is-saved' : ''} tone-${tone} ${selected ? 'selected' : ''} ${bottleneck ? 'is-bottleneck' : ''}`} style={hue}>
       {bottleneck && (
         <div className="bottleneck-tag">
           Bottleneck <span>{bottleneck.reason}</span>
         </div>
       )}
-      {def.inputs && <Handle type="target" position={Position.Left} className="handle" />}
+      {def.attach && <AttachHandle id={id} type={def.type} />}
+      {(!def.attach || chained) && <SideHandles outs={outs} inputs={!!def.inputs} />}
       <div className="lnode-head">
         <WindowDots tone={tone} />
         <div className="lnode-name">{data.label ?? def.name}</div>
@@ -114,11 +154,12 @@ function LiveNodeImpl({ id, data, selected }: NodeProps<FlowNode>) {
         <Sparkline values={live?.spark ?? []} w={72} h={24} base="var(--k-line)" color={tone === 'bad' ? 'var(--bad)' : tone === 'warn' ? 'var(--warn)' : 'var(--k-ink)'} />
       </div>
       <div className="lnode-bar">{live?.bar !== null && live?.bar !== undefined && <span style={{ width: `${Math.min(100, live.bar * 100)}%` }} />}</div>
-      {outs.map((o, i) => (
-        <Handle key={o.id} id={o.id} type="source" position={Position.Right} className="handle" style={outs.length > 1 ? { top: `${((i + 1) / (outs.length + 1)) * 100}%` } : undefined}>
-          {o.label && outs.length > 1 && <span className="handle-label">{o.label}</span>}
-        </Handle>
-      ))}
+      {outs.length > 1 &&
+        outs.map((o, i) => (
+          <Handle key={o.id} id={o.id} type="source" position={Position.Right} className="handle" style={{ top: `${((i + 1) / (outs.length + 1)) * 100}%` }}>
+            {o.label && <span className="handle-label">{o.label}</span>}
+          </Handle>
+        ))}
     </div>
   );
 }

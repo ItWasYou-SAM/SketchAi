@@ -25,6 +25,14 @@ function lruPut(s: CacheState, k: number, e: Entry, cap: number) {
   while (s.map.size > cap) s.map.delete(s.map.keys().next().value!);
 }
 
+/** A hit: the request is answered from the cache and leaves on the hit branch, skipping the model. With nothing
+ *  wired to the hit port it ends at the cache (the walk treats a cached request with no onward line as served). */
+function hit(req: SimRequest): { kind: 'next'; port: string } {
+  req.status = 'cached';
+  req.ttftMs = req.latencyMs;
+  return { kind: 'next', port: 'hit' };
+}
+
 function staleProb(ageS: number, changeHalfLifeH: number) {
   // probability the underlying answer changed since it was cached (exponential change process)
   return 1 - Math.pow(0.5, ageS / 3600 / changeHalfLifeH);
@@ -49,7 +57,8 @@ export const exactCache: ComponentDef = {
   failureModes: ['Low hit rate on natural language (paraphrases miss)', 'Stale answers after the underlying data changes'],
   sources: [SRC.amitGuide, SRC.aisdGuide],
   inputs: true,
-  outputs: [{ id: 'miss', label: 'miss' }],
+  // a hit answers without the model: drawn as its own branch to the response, beside the miss path through the model
+  outputs: [{ id: 'miss', label: 'miss' }, { id: 'hit', label: 'hit' }],
   params: [
     { key: 'ttlS', label: 'TTL', kind: 'number', min: 10, max: 604800, step: 10, unit: 's', log: true },
     { key: 'capacity', label: 'Capacity (entries)', kind: 'number', min: 10, max: 10000000, step: 10, log: true },
@@ -73,8 +82,7 @@ export const exactCache: ComponentDef = {
     bump(ctx, node.id, 'hit');
     req.cacheStale = ctx.rng.chance(staleProb(now - e.at, num(node.params, 'changeHalfLifeH')));
     req.correct = e.correct && !req.cacheStale;
-    req.ttftMs = req.latencyMs;
-    return { kind: 'stop', status: 'cached' };
+    return hit(req);
   },
   onComplete: populate,
 };
@@ -102,7 +110,8 @@ export const semanticCache: ComponentDef = {
   ],
   sources: [SRC.aisdGuide, SRC.estimate],
   inputs: true,
-  outputs: [{ id: 'miss', label: 'miss' }],
+  // a hit answers without the model: drawn as its own branch to the response, beside the miss path through the model
+  outputs: [{ id: 'miss', label: 'miss' }, { id: 'hit', label: 'hit' }],
   params: [
     { key: 'threshold', label: 'Similarity threshold', kind: 'number', min: 0.7, max: 0.99, step: 0.005, prov: 'estimate' },
     { key: 'embedding', label: 'Embedding model', kind: 'select', options: Object.entries(EMB).map(([k, v]) => ({ value: k, label: v.label })) },
@@ -137,16 +146,14 @@ export const semanticCache: ComponentDef = {
       bump(ctx, node.id, 'hit');
       req.cacheStale = ctx.rng.chance(staleProb(now - e!.at, num(p, 'changeHalfLifeH')));
       req.correct = e!.correct && !req.cacheStale;
-      req.ttftMs = req.latencyMs;
-      return { kind: 'stop', status: 'cached' };
+      return hit(req);
     }
     if (ctx.rng.chance(pFalse)) {
       bump(ctx, node.id, 'FALSE hit (wrong answer)');
       req.cacheFalseHit = true;
       req.correct = false;
       req.hallucinated = true;
-      req.ttftMs = req.latencyMs;
-      return { kind: 'stop', status: 'cached' };
+      return hit(req);
     }
     bump(ctx, node.id, 'miss');
     return { kind: 'next', port: 'miss' };
@@ -159,10 +166,11 @@ export const promptCache: ComponentDef = {
   type: 'prompt-cache',
   name: 'Prompt Caching (prefix)',
   category: 'Prompt',
+  attach: 'model',
   glyph: '⧉',
   blurb: 'Provider-side prefix cache. Reuses the computed KV of a shared prompt prefix — cheaper and faster, never wrong.',
   model:
-    'Marks the request for prompt caching at the next LLM API node. Cache writes cost 1.25× (5-min TTL) or 2× (1-hour TTL) the input price; reads cost 0.1× on most models, 0.05× on Opus/Sonnet 5.5, 0.025× on Fable. A hit requires the identical prefix within TTL and above the minimum cacheable length (512 tokens on Haiku 5.5). Cached tokens skip prefill, cutting TTFT. "System + history" caches the whole conversation for multi-turn and agent loops.',
+    'Attaches to an LLM API node (it is a feature of the model call, not a step before it) and turns on prompt caching for its calls. Cache writes cost 1.25× (5-min TTL) or 2× (1-hour TTL) the input price; reads cost 0.1× on most models, 0.05× on Opus/Sonnet 5.5, 0.025× on Fable. A hit requires the identical prefix within TTL and above the minimum cacheable length (512 tokens on Haiku 5.5). Cached tokens skip prefill, cutting TTFT. "System + history" caches the whole conversation for multi-turn and agent loops.',
   failureModes: [
     'Prefix below the minimum length → never cached',
     'Low traffic + 5-min TTL → cache expires between requests, you pay write premiums for nothing',

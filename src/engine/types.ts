@@ -199,6 +199,9 @@ export interface ComponentDef {
   ready?: string[];
   /** Not in the request path: an operational/governance capability that sits beside the system. */
   sidecar?: boolean;
+  /** Plugs into a host instead of sitting in the chain: 'tools' into an agent (or a model doing function calls),
+   *  'model' into a model. Every part attached to a host applies when the request reaches it (see attach.ts). */
+  attach?: 'tools' | 'model';
   /** Saved components: the learning-path stage they were built in. */
   stageId?: string;
   isSource?: boolean;

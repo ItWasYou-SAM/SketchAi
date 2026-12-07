@@ -134,6 +134,7 @@ function part(s: Spec): ComponentDef {
   return {
     type: s.type,
     family: s.family,
+    attach: s.family === 'tools' ? 'tools' : undefined,
     name: s.name,
     category: s.layer,
     glyph: '•',

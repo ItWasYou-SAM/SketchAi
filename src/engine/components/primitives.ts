@@ -389,6 +389,7 @@ export const stageOut: ComponentDef = {
   params: [],
   defaults: {},
   process(req, node, ctx) {
+    if (req.status === 'cached') return { kind: 'stop', status: 'ok' }; // answered on a cache's hit branch
     finalizeRetrieval(req, ctx, node.id);
     if (req.servedBy === undefined) req.servedBy = node.id;
     return { kind: 'stop', status: 'ok' };

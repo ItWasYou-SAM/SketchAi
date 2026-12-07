@@ -4,6 +4,7 @@ import { selfHostedFixedCost } from './components/models';
 import { flattenNodes } from './composite';
 import { REGISTRY } from './registry';
 import { Rng, percentile } from './rng';
+import { flowOut } from './attach';
 import { TrafficGen, loadMultiplier, walk, type Design, type DesignEdge, type DesignNode } from './simulate';
 import type { NodeLoad, RunCtx, SimRequest } from './types';
 import { num, str } from './util';
@@ -111,11 +112,7 @@ export class LiveSim {
   setDesign(design: Design) {
     this.design = design;
     this.byId = new Map(design.nodes.map((n) => [n.id, n]));
-    this.out = new Map();
-    for (const e of design.edges) {
-      if (!this.out.has(e.source)) this.out.set(e.source, []);
-      this.out.get(e.source)!.push(e);
-    }
+    this.out = flowOut(design.edges);
     this.source = design.nodes.find((n) => REGISTRY[n.type]?.isSource);
     this.error = this.source ? null : 'Add a User Traffic source to start the simulation.';
     if (this.source) {

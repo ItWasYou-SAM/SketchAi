@@ -21,6 +21,8 @@ import { variantType, type Annotation } from './engine/templateModel';
 import { useTemplates, type VariantDraft } from './templates';
 import { fmtMs, fmtPct, fmtUsd } from './ui/format';
 import type { Params, RunResult } from './engine/types';
+import { ATTACH, isAttachEdge, isSide, portOf } from './engine/ports';
+import { attachSide, canHost, parallelize } from './engine/attach';
 
 /** text: a note's words or a section's name; editing: a note open for typing; color: a section's tint. */
 export type NodeData = { type: string; params: Params; label?: string; text?: string; editing?: boolean; color?: string };
@@ -118,8 +120,7 @@ function fromTemplate(id: string) {
     nodes.push({ id: `note-${i}`, type: 'note', position: { x: note.x, y: note.y * Y_SCALE }, data: { type: 'note', params: {}, text: note.text }, selectable: false, connectable: false });
   const traffic = m.nodes.find((n) => n.type === 'traffic');
   return {
-    nodes,
-    edges: m.edges.map<Edge>((e) => ({ ...e, type: 'flow' })),
+    ...plugIn(nodes, m.edges.map<Edge>((e) => ({ ...e, type: 'flow' })), true),
     baselineRps: Number(traffic?.params.rps ?? 1),
   };
 }
@@ -133,8 +134,29 @@ export function exampleVariant(id: string): VariantDraft {
 export function toDesign(nodes: FlowNode[], edges: Edge[]): Design {
   return {
     nodes: nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, label: n.data.label })),
-    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle })),
+    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle, targetHandle: e.targetHandle })),
   };
+}
+
+/** Designs saved before attachments chain tools and prompt caching between steps: plug them into their host and
+ *  give caches their hit branch (see attach.ts). `move` (our own examples, not hand-laid designs) also closes the
+ *  gaps and sets attachments out beside their host; notes and sections follow. */
+function plugIn(nodes: FlowNode[], edges: Edge[], move = false): { nodes: FlowNode[]; edges: Edge[] } {
+  const parts = nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, x: n.position.x, y: n.position.y }));
+  const r = parallelize(parts, edges, (e) => ({ ...e, type: 'flow' }) as Edge, { move });
+  if (!r) return { nodes, edges };
+  const moved = nodes.map((n) => {
+    const at = r.at.get(n.id);
+    if (at) return { ...n, position: at };
+    let { x } = n.position;
+    let w = n.width;
+    for (const s of r.shifts) {
+      if (x >= s.fromX) x -= s.by;
+      else if (w !== undefined && x + w > s.fromX) w = Math.max(200, w - s.by); // a section the gap ran through
+    }
+    return x === n.position.x && w === n.width ? n : { ...n, position: { x, y: n.position.y }, width: w };
+  });
+  return { nodes: moved, edges: r.edges };
 }
 
 function fromStage(stageId: string, fresh = false) {
@@ -143,14 +165,14 @@ function fromStage(stageId: string, fresh = false) {
   if (draft) {
     // drafts may reference saved components that were deleted since
     const ok = draft.nodes.every((n) => n.type !== 'component' || REGISTRY[n.data.type]);
-    if (ok) return { nodes: draft.nodes.map((n) => lock(n.data.editing ? { ...n, data: { ...n.data, editing: false } } : n)).filter((n) => n.type !== 'note' || (n.data.text ?? '').trim()), edges: draft.edges, baselineRps: Number(stage.traffic.rps) };
+    if (ok) return { ...plugIn(draft.nodes.map((n) => lock(n.data.editing ? { ...n, data: { ...n.data, editing: false } } : n)).filter((n) => n.type !== 'note' || (n.data.text ?? '').trim()), draft.edges), baselineRps: Number(stage.traffic.rps) };
   }
   const g = buildStageGraph(stage, stage.starter, stage.starterEdges, () => undefined);
   // the curriculum's hand-set positions are too close for readable connections: lay the starter out in columns
   const at = layoutColumns(g.nodes.map((n) => n.id), g.edges.map(([s, t]) => [s, t]), { last: OUT_ID });
   const nodes: FlowNode[] = g.nodes.map((n) => lock({ id: n.id, type: 'component', position: at.get(n.id) ?? { x: n.x, y: n.y }, data: { type: n.type, params: { ...(REGISTRY[n.type]?.defaults ?? {}), ...(n.params ?? {}) } } }));
   const edges: Edge[] = g.edges.map(([s, t, h], i) => ({ id: `e${i}-${s}-${t}`, source: s, target: t, sourceHandle: h ?? REGISTRY[g.nodes.find((n) => n.id === s)!.type]?.outputs[0]?.id, type: 'flow' }));
-  return { nodes, edges, baselineRps: Number(stage.traffic.rps) };
+  return { ...plugIn(nodes, edges, true), baselineRps: Number(stage.traffic.rps) };
 }
 
 /** Template variant (or its draft) → canvas nodes; In/Out boundary nodes cannot be deleted. */
@@ -172,16 +194,16 @@ export function fromVariantDraft(src: VariantDraft) {
   }
   // sections first, in saved order, so later ones draw over earlier ones and parts draw over all of them
   const nodes = [...sections, ...parts, ...notes];
-  const edges: Edge[] = src.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? REGISTRY[src.nodes.find((n) => n.id === e.source)?.type ?? '']?.outputs[0]?.id, type: 'flow' }));
+  const edges: Edge[] = src.edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? REGISTRY[src.nodes.find((n) => n.id === e.source)?.type ?? '']?.outputs[0]?.id, targetHandle: e.targetHandle ?? null, type: 'flow' }));
   const traffic = src.nodes.find((n) => REGISTRY[n.type]?.isSource);
-  return { nodes, edges, baselineRps: Number(traffic?.params.rps ?? REGISTRY.traffic.defaults.rps ?? 1) };
+  return { ...plugIn(nodes, edges), baselineRps: Number(traffic?.params.rps ?? REGISTRY.traffic.defaults.rps ?? 1) };
 }
 
 /** The canvas as a template variant: nodes, edges, notes. */
 export function canvasToVariant(nodes: FlowNode[], edges: Edge[]): VariantDraft {
   return {
     nodes: nodes.filter((n) => n.type === 'component').map((n) => ({ id: n.id, type: n.data.type, params: n.data.params, label: n.data.label, x: n.position.x, y: n.position.y })),
-    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null })),
+    edges: edges.map((e) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? null, ...(e.targetHandle ? { targetHandle: e.targetHandle } : {}) })),
     annotations: nodes.flatMap((n): Annotation[] =>
       n.type === 'note'
         ? (n.data.text ?? '').trim()
@@ -295,8 +317,20 @@ export const useStore = create<State>((set, get) => ({
   onEdgesChange: (c) => set({ edges: c.applyTo(get().edges) }),
   onConnect: (c) => {
     if (c.source === c.target) return;
-    // one edge per output port: replace existing
-    const edges = get().edges.filter((e) => !(e.source === c.source && (e.sourceHandle ?? null) === (c.sourceHandle ?? null)));
+    const typeOf = (id: string) => get().nodes.find((n) => n.id === id)?.data.type ?? '';
+    // a tool or prompt cache plugs into its host, whichever end the line was dragged from; one host per part
+    const plugs = canHost(typeOf(c.target), typeOf(c.source)) ? true : canHost(typeOf(c.source), typeOf(c.target)) ? false : null;
+    if (plugs !== null) {
+      const [host, part, hostHandle] = plugs ? [c.source, c.target, c.sourceHandle] : [c.target, c.source, c.targetHandle];
+      const side = hostHandle === 'top' || hostHandle === 'bottom' ? hostHandle : attachSide(typeOf(part));
+      const kept = get().edges.filter((e) => !(e.target === part && isAttachEdge(e)));
+      set({ edges: [...kept, { id: `att-${host}-${part}-${Date.now()}`, source: host, sourceHandle: side, target: part, targetHandle: ATTACH, type: 'flow' }] });
+      return;
+    }
+    // one edge per output port, whichever side it leaves from: replace existing
+    const first = REGISTRY[typeOf(c.source)]?.outputs[0]?.id ?? null;
+    const port = (h: string | null | undefined) => portOf(h) ?? first;
+    const edges = get().edges.filter((e) => isAttachEdge(e) || !(e.source === c.source && port(e.sourceHandle) === port(c.sourceHandle)));
     set({ edges: [...edges, { ...c, type: 'flow', id: `e-${c.source}-${c.sourceHandle}-${c.target}-${Date.now()}` }] });
   },
   addComponent: (type, pos) => {
@@ -331,6 +365,18 @@ export const useStore = create<State>((set, get) => ({
       const maxY = Math.max(0, ...path.map((n) => n.position.y));
       return get().addComponent(type, { x: minX + (side.length % 8) * 250, y: maxY + 240 + Math.floor(side.length / 8) * 120 });
     }
+    // tools and prompt caching plug into a host (the selected one if it fits, else the first that does)
+    if (def.attach) {
+      const host = comps.find((n) => n.id === selected && canHost(type, n.data.type)) ?? comps.find((n) => canHost(type, n.data.type) && REGISTRY[n.data.type]?.attach === undefined && (def.attach === 'model' || !REGISTRY[n.data.type]?.isModel)) ?? comps.find((n) => canHost(type, n.data.type));
+      if (!host) return get().addComponent(type, fallbackPos);
+      const side = attachSide(type);
+      const already = edges.filter((e) => e.source === host.id && isAttachEdge(e) && e.sourceHandle === side).length;
+      const before = new Set(nodes.map((n) => n.id));
+      get().addComponent(type, { x: host.position.x + already * 40, y: host.position.y + (side === 'top' ? -1 : 1) * 240 * (already + 1) });
+      const added = get().nodes.find((n) => !before.has(n.id));
+      if (added) set({ edges: [...get().edges, { id: `att-${host.id}-${added.id}-${Date.now()}`, source: host.id, sourceHandle: side, target: added.id, targetHandle: ATTACH, type: 'flow' }] });
+      return;
+    }
     // insert after the selected part, otherwise just before the output
     const isSink = (id: string) => !!REGISTRY[nodes.find((n) => n.id === id)?.data.type ?? '']?.isSink;
     const into = (selected && edges.find((e) => e.source === selected)) || edges.find((e) => isSink(e.target));
@@ -352,7 +398,7 @@ export const useStore = create<State>((set, get) => ({
       edges: [
         ...get().edges.filter((e) => e.id !== into.id),
         { id: `e-${into.source}-${added.id}-${Date.now()}`, source: into.source, sourceHandle: into.sourceHandle, target: added.id, type: 'flow' },
-        ...(outPort ? [{ id: `e-${added.id}-${into.target}-${Date.now()}`, source: added.id, sourceHandle: outPort, target: into.target, type: 'flow' }] : []),
+        ...(outPort ? [{ id: `e-${added.id}-${into.target}-${Date.now()}`, source: added.id, sourceHandle: outPort, target: into.target, targetHandle: into.targetHandle, type: 'flow' }] : []),
       ],
     });
   },
@@ -370,7 +416,9 @@ export const useStore = create<State>((set, get) => ({
       edges: get()
         .edges.filter((e) => e.source !== id || outs.length === 1 || outs.includes(e.sourceHandle ?? ''))
         .filter((e) => e.target !== id || def.inputs)
-        .map((e) => (e.source === id && outs.length === 1 ? { ...e, sourceHandle: outs[0] } : e)),
+        // a line on a side stays on that side; one on the old part's right-hand port moves to the new one's
+        .map((e) => (e.source === id && outs.length === 1 && !isSide(e.sourceHandle) ? { ...e, sourceHandle: outs[0] } : e))
+        .map((e) => (e.target === id && e.targetHandle && !isSide(e.targetHandle) && !isAttachEdge(e) ? { ...e, targetHandle: outs.length === 1 ? outs[0] : outs.length === 0 ? 'right' : null } : e)),
     });
   },
   updateParams: (id, patch) => set({ nodes: get().nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, params: { ...n.data.params, ...patch } } } : n)) }),

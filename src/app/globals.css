@@ -364,6 +364,7 @@ input.section-name { cursor: text; outline: 1.5px dashed var(--blue); border-rad
 :root { --edge: #b6aea2; --dot: #474c55; --font-mono: var(--font-mono-face), ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 .flow-edge { stroke: var(--edge) !important; stroke-width: 2.4 !important; stroke-linecap: round; transition: stroke 0.2s; }
 .flow-edge.selected, .react-flow__edge.selected .flow-edge { stroke: var(--blue) !important; stroke-width: 2.8 !important; }
+.flow-edge.attach-edge { stroke-dasharray: 6 5; stroke-width: 2 !important; }
 .flow-arrow { fill: var(--edge) !important; pointer-events: none; transition: fill 0.2s; }
 .flow-arrow.selected, .react-flow__edge.selected .flow-arrow { fill: var(--blue) !important; }
 .flow-dots { fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-dasharray: 0 12; animation: flow 1s linear infinite; pointer-events: none; transition: stroke 0.3s; }
@@ -1259,3 +1260,10 @@ select:disabled { opacity: 0.6; cursor: not-allowed; }
 .crumb-saved { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; font-size: 12px; color: var(--ink-3); white-space: nowrap; padding: 0 2px; }
 .crumb-saved svg { color: oklch(0.55 0.12 150); }
 @media (max-width: 700px) { .crumb-saved { font-size: 0; gap: 0; } .crumb-saved svg { width: 15px; height: 15px; } }
+
+/* connection points on all four sides (see SideHandles in LiveNode.tsx) */
+.lnode > .react-flow__handle.react-flow__handle-top { top: 0; left: 50%; transform: translate(-50%, -50%); }
+.lnode > .react-flow__handle.react-flow__handle-bottom { top: auto; bottom: 0; left: 50%; transform: translate(-50%, 50%); }
+.lnode:hover .react-flow__handle-top.handle { transform: translate(-50%, -50%) scale(1.4); }
+.lnode:hover .react-flow__handle-bottom.handle { transform: translate(-50%, 50%) scale(1.4); }
+.lnode .handle.handle-legacy { opacity: 0 !important; pointer-events: none; }
