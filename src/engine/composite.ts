@@ -4,6 +4,7 @@ import { COMPONENTS, REGISTRY } from './registry';
 import type { Category, ComponentDef, NodeInstance, Outcome, Params, RunCtx, SimRequest } from './types';
 import { breakerOpenWithoutFallback, creditCompleted, enforceCallTimeout, enteredNode, failOpen, noCreditFor } from './step';
 import { stats } from './util';
+import { attachFirst, attachedTo, flowOut, runAttached } from './attach';
 
 export interface SavedNode {
   id: string;
@@ -21,7 +22,7 @@ export interface SavedComponent {
   glyph: string;
   createdAt: number;
   nodes: SavedNode[];
-  edges: { id: string; source: string; target: string; sourceHandle?: string | null }[];
+  edges: { id: string; source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }[];
   entry: string; // first inner node after the stage input
   metrics: { label: string; value: string }[];
   /** Override the engine type (default `my:<id>`) — templates use `tpl:<tid>:<vid>`. */
@@ -58,11 +59,8 @@ export function compositeType(sc: SavedComponent) {
 
 export function compositeDef(sc: SavedComponent): ComponentDef {
   const byId = new Map(sc.nodes.map((n) => [n.id, n]));
-  const out = new Map<string, SavedComponent['edges']>();
-  for (const e of sc.edges) {
-    if (!out.has(e.source)) out.set(e.source, []);
-    out.get(e.source)!.push(e);
-  }
+  const out = flowOut(sc.edges);
+  const att = attachedTo(sc.edges);
   const ns = (outer: NodeInstance, n: SavedNode): NodeInstance => ({ id: `${outer.id}/${n.id}`, type: n.type, params: n.params });
 
   return {
@@ -115,9 +113,26 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
         req.trace.push({ nodeId: inst.id, ms: 0 });
         visited.push(inst);
         enteredNode(req, ctx, visited);
+        // parts plugged into this one apply side by side (see attach.ts)
+        const plugged = (att.get(here.id) ?? []).flatMap((e) => (byId.get(e.target) ? [{ node: ns(node, byId.get(e.target)!) }] : []));
+        const first = attachFirst(here.type);
+        const plug = (): Outcome => {
+          const r = runAttached(req, inst, plugged, ctx);
+          visited.splice(visited.indexOf(inst) + (first ? 0 : 1), 0, ...r.ran);
+          return r.outcome;
+        };
+        let o: Outcome = plugged.length && first ? plug() : { kind: 'next' };
+        req.trace.length = mark + 1;
         const startedAt = req.latencyMs;
-        let o = def.process ? def.process(req, inst, ctx) : ({ kind: 'next' } as Outcome);
-        o = enforceCallTimeout(req, ctx, inst, def, startedAt, o);
+        if (o.kind === 'next') {
+          o = def.process ? def.process(req, inst, ctx) : ({ kind: 'next' } as Outcome);
+          o = enforceCallTimeout(req, ctx, inst, def, startedAt, o);
+          if (o.kind === 'next' && plugged.length && !first) {
+            const port = o.port;
+            const p = plug();
+            o = p.kind === 'next' ? { kind: 'next', port } : p;
+          }
+        }
         req.trace.length = mark;
         if (o.kind === 'stop') return finish(o);
         if (o.kind === 'error') {
@@ -163,7 +178,7 @@ export function compositeDef(sc: SavedComponent): ComponentDef {
         }
         if (!e) {
           // dangling output: same rule as the inline walk
-          if (def.isSink || def.isModel || req.servedBy !== undefined) return finish({ kind: 'stop', status: 'ok' });
+          if (def.isSink || def.isModel || req.servedBy !== undefined || req.status === 'cached') return finish({ kind: 'stop', status: 'ok' });
           return finish({ kind: 'error', reason: `no path from ${here.label ?? def.name} to a model`, retryable: false });
         }
         cur = byId.get(e.target);

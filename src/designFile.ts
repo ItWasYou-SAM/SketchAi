@@ -68,7 +68,7 @@ export function checkDesign(d: unknown, name: string): Opened {
   // a wire whose ends are gone is dropped; the rest of the design still opens
   const edges: VariantDraft['edges'] = d.edges
     .filter((e): e is Record<string, unknown> => isObj(e) && typeof e.source === 'string' && typeof e.target === 'string' && ids.has(e.source) && ids.has(e.target))
-    .map((e, i) => ({ id: typeof e.id === 'string' ? e.id.slice(0, 200) : `e${i}`, source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null }));
+    .map((e, i) => ({ id: typeof e.id === 'string' ? e.id.slice(0, 200) : `e${i}`, source: e.source as string, target: e.target as string, sourceHandle: typeof e.sourceHandle === 'string' ? e.sourceHandle : null, ...(typeof e.targetHandle === 'string' ? { targetHandle: e.targetHandle } : {}) }));
   const annotations: NonNullable<VariantDraft['annotations']> = notes.filter(isObj).map((a) => ({
     x: num(a.x),
     y: num(a.y),

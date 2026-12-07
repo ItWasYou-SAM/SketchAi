@@ -7,6 +7,7 @@ import { Rng, Zipf, percentile } from './rng';
 import { breakerOpenWithoutFallback, creditCompleted, enforceCallTimeout, enteredNode, failOpen, noCreditFor } from './step';
 import type { NodeInstance, NodeStats, Outcome, RequestKind, RunCtx, RunResult, SimRequest } from './types';
 import { num, str } from './util';
+import { attachFirst, attachedTo, flowOut, runAttached } from './attach';
 
 export interface DesignNode extends NodeInstance {
   label?: string;
@@ -16,6 +17,7 @@ export interface DesignEdge {
   source: string;
   sourceHandle?: string | null;
   target: string;
+  targetHandle?: string | null;
 }
 export interface Design {
   nodes: DesignNode[];
@@ -199,6 +201,14 @@ export function cloneReq(r: SimRequest): SimRequest {
   return { ...r, trace: [], pendingOutputChecks: [], breakerCredited: undefined };
 }
 
+const attachCache = new WeakMap<Design, Map<string, DesignEdge[]>>();
+/** Attachment edges by host, worked out once per design. */
+function attachedOf(design: Design) {
+  let m = attachCache.get(design);
+  if (!m) attachCache.set(design, (m = attachedTo(design.edges)));
+  return m;
+}
+
 export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: RunCtx, byId: Map<string, DesignNode>, out: Map<string, DesignEdge[]>) {
   let cur: DesignNode | undefined = start;
   let viaEdge: string | undefined;
@@ -221,9 +231,31 @@ export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: Ru
     visited.push(cur);
     enteredNode(req, ctx, visited);
     const here = cur; // `cur` may be reassigned by a fallback below
+    // parts plugged into this one (tools into an agent, prompt caching into a model) apply side by side
+    const plugged = (attachedOf(design).get(cur.id) ?? []).flatMap((e) => (byId.get(e.target) ? [{ node: byId.get(e.target)!, edgeId: e.id }] : []));
+    const plug = (): Outcome => {
+      const r = runAttached(req, here, plugged, ctx);
+      visited.splice(visited.indexOf(here) + (attachFirst(here.type) ? 0 : 1), 0, ...r.ran);
+      return r.outcome;
+    };
+    let outcome: Outcome = { kind: 'next' };
+    if (plugged.length && attachFirst(cur.type)) {
+      const step = req.trace[req.trace.length - 1];
+      outcome = plug();
+      // the host's own step goes last again, so its time is booked to it
+      req.trace.splice(req.trace.indexOf(step), 1);
+      req.trace.push(step);
+    }
     const startedAt = req.latencyMs;
-    let outcome: Outcome = def.process ? def.process(req, cur, ctx) : { kind: 'next' as const };
-    outcome = enforceCallTimeout(req, ctx, cur, def, startedAt, outcome);
+    if (outcome.kind === 'next') {
+      outcome = def.process ? def.process(req, cur, ctx) : { kind: 'next' as const };
+      outcome = enforceCallTimeout(req, ctx, cur, def, startedAt, outcome);
+      if (outcome.kind === 'next' && plugged.length && !attachFirst(cur.type)) {
+        const port = outcome.port;
+        const o = plug();
+        outcome = o.kind === 'next' ? { kind: 'next', port } : o;
+      }
+    }
 
     if (outcome.kind === 'stop') {
       if (outcome.status !== 'ok') {
@@ -328,11 +360,7 @@ export function walk(req: SimRequest, design: Design, start: DesignNode, ctx: Ru
 
 export function simulate(design: Design, seed = 42): RunResult {
   const byId = new Map(design.nodes.map((n) => [n.id, n]));
-  const out = new Map<string, DesignEdge[]>();
-  for (const e of design.edges) {
-    if (!out.has(e.source)) out.set(e.source, []);
-    out.get(e.source)!.push(e);
-  }
+  const out = flowOut(design.edges);
   const source = design.nodes.find((n) => REGISTRY[n.type]?.isSource);
   if (!source) throw new Error('Add a "User Traffic" source to the canvas.');
   const { reqs: base, windowS } = generateTraffic(source.params, seed);

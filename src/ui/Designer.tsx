@@ -1,5 +1,7 @@
 'use client';
-import { Background, BackgroundVariant, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react';
+import { REGISTRY } from '../engine/registry';
+import { canHost } from '../engine/attach';
+import { Background, BackgroundVariant, ConnectionMode, PanOnScrollMode, ReactFlow, ReactFlowProvider, useReactFlow, type Connection, type Edge } from '@xyflow/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveSim } from '../engine/live';
 import { useHydrateProgress, useProgress } from '../progress';
@@ -26,6 +28,19 @@ const edgeTypes = { flow: FlowEdge };
 const TICK_MS = 100;
 
 /** Drives the LiveSim from the store: design edits apply instantly, time advances while playing. */
+
+/** Any side can start or end a line, so check the ends make sense: the part dragged from sends, the one dropped on takes in. */
+function canConnect(c: Connection | Edge): boolean {
+  if (c.source === c.target) return false;
+  const { nodes } = useStore.getState();
+  const type = (id: string) => nodes.find((n) => n.id === id && n.type === 'component')?.data.type ?? '';
+  const from = REGISTRY[type(c.source)];
+  const to = REGISTRY[type(c.target)];
+  // tools and prompt caching only plug into a host (an agent or a model), never into the chain
+  if (from?.attach || to?.attach) return canHost(type(c.target), type(c.source)) || canHost(type(c.source), type(c.target));
+  return !!from?.outputs.length && !!to?.inputs && !from.sidecar && !to.sidecar;
+}
+
 function useLiveLoop() {
   const sim = useRef<LiveSim | null>(null);
   const resetToken = useStore((s) => s.resetToken);
@@ -141,6 +156,8 @@ function Canvas() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        connectionMode={ConnectionMode.Loose}
+        isValidConnection={canConnect}
         onNodeClick={(_, n) => n.type === 'component' && select(n.id)}
         onPaneClick={() => select(null)}
         panOnScroll

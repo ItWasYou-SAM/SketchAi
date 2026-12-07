@@ -127,6 +127,7 @@ function tool(t: ToolSpec): ComponentDef {
   return {
     type: t.type,
     family: 'tools',
+    attach: 'tools',
     name: t.name,
     category: 'Agents',
     glyph: t.glyph,

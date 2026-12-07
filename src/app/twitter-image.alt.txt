@@ -1,1 +1,1 @@
-Sketch-AI: an AI system design wired from real parts, with live traffic flowing between them
+Sketch-AI: design AI systems from scratch while you learn — the full app running a 10-part production RAG design, with a close-up of its bottleneck
