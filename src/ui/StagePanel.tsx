@@ -1,5 +1,5 @@
 'use client';
-import { Check, ChevronDown, ChevronUp, Lightbulb, Lock, Save, X } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, ChevronUp, Lightbulb, Lock, Save, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { STAGES, evaluate } from '../engine/curriculum';
@@ -40,6 +40,9 @@ export function StagePanel() {
         </button>
       </div>
       <h2 className="sp-title">{stage.title}</h2>
+      <Link href={`/learn/${stage.id}`} className="sp-lesson">
+        <BookOpen size={14} aria-hidden="true" /> Read the lesson: theory, an explainer and a quiz
+      </Link>
       {!collapsed && (
         <>
           <div className="bubble">{stage.story}</div>

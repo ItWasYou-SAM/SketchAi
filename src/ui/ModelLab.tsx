@@ -5,13 +5,12 @@ import type { ExpAct, ExpConfig, ExpNorm, ExpPlacement } from '../lab/nn';
 import type { WorkerOut } from '../lab/worker';
 import { HBars } from './Charts';
 import { fmtNum } from './format';
-import { ProvBadge } from './Inspector';
 import { Analyse } from './lab/Analyse';
 import { Atlas } from './lab/Atlas';
 import { Connect } from './lab/Connect';
 import { ModelDesigner } from './lab/ModelDesigner';
-import { bytesFmt, paramsFmt, type Design } from './lab/fmt';
-import { Field } from './lab/shared';
+import { bytesFmt, gflopFmt, kd, paramsFmt, type Design } from './lab/fmt';
+import { Field, Kpi } from './lab/shared';
 import { LineChart, SERIES } from './LineChart';
 import { PageBar } from './TopBar';
 
@@ -33,17 +32,17 @@ export function ArchBuilder({ cfg, set }: { cfg: ArchConfig; set: (c: ArchConfig
     <div className="arch-builder">
       <div className="param-group">Shape</div>
       <div className="grid2">
-        <Field label="d_model">{num('dModel', 16)}</Field>
-        <Field label="Layers">{num('layers')}</Field>
-        <Field label="Query heads">{num('heads')}</Field>
-        <Field label="KV heads">{num('kvHeads')}</Field>
-        <Field label="Head dim">{num('headDim', 8)}</Field>
-        <Field label="Vocab">{num('vocab', 2)}</Field>
-        <Field label="Context">{num('ctx', 16)}</Field>
-        <Field label="Weight bytes">{sel('bytes', [['4', 'FP32'], ['2', 'BF16'], ['1', 'FP8'], ['0.5', 'INT4']])}</Field>
+        <Field label="d_model" help="Width of the residual stream: the size of every token vector. Most weight matrices are d_model × something.">{num('dModel', 16)}</Field>
+        <Field label="Layers" help="Transformer blocks stacked on the residual stream. Parameters, FLOPs and KV cache all grow linearly with depth.">{num('layers')}</Field>
+        <Field label="Query heads" help="Parallel attention heads. Each looks at the context with its own query projection.">{num('heads')}</Field>
+        <Field label="KV heads" help="Sets of keys/values. Fewer than query heads = GQA (heads share K/V); 1 = MQA. Shrinks the KV cache.">{num('kvHeads')}</Field>
+        <Field label="Head dim" help="Size of each head. Usually d_model ÷ query heads.">{num('headDim', 8)}</Field>
+        <Field label="Vocab" help="Distinct tokens the tokenizer can produce. Sets the size of the embedding table and LM head.">{num('vocab', 2)}</Field>
+        <Field label="Context" help="Longest sequence the model attends over. Drives KV-cache size and attention FLOPs, not weights.">{num('ctx', 16)}</Field>
+        <Field label="Weight bytes" help="Bytes per stored weight. Halving it halves weight memory and the bandwidth each decoded token needs.">{sel('bytes', [['4', 'FP32'], ['2', 'BF16'], ['1', 'FP8'], ['0.5', 'INT4']])}</Field>
       </div>
       <div className="param-group">Blocks</div>
-      <Field label="Attention">
+      <Field label="Attention" help="How query heads share keys and values. This choice sets the size of the KV cache.">
         <select
           value={cfg.kvHeads === cfg.heads ? 'mha' : cfg.kvHeads === 1 ? 'mqa' : 'gqa'}
           onChange={(e) => set({ ...cfg, kvHeads: e.target.value === 'mha' ? cfg.heads : e.target.value === 'mqa' ? 1 : Math.max(1, Math.round(cfg.heads / 8)) })}
@@ -54,20 +53,20 @@ export function ArchBuilder({ cfg, set }: { cfg: ArchConfig; set: (c: ArchConfig
         </select>
       </Field>
       <div className="grid2">
-        <Field label="FFN">{sel('ffnType', [['gelu', 'GELU MLP'], ['swiglu', 'SwiGLU'], ['moe-swiglu', 'MoE (SwiGLU experts)']])}</Field>
-        <Field label="FFN hidden">{num('ffnDim')}</Field>
+        <Field label="FFN" help="The per-token MLP that holds most weights. SwiGLU adds a gate; MoE splits it into experts and routes each token to a few.">{sel('ffnType', [['gelu', 'GELU MLP'], ['swiglu', 'SwiGLU'], ['moe-swiglu', 'MoE (SwiGLU experts)']])}</Field>
+        <Field label="FFN hidden" help="Inner width of the MLP. SwiGLU models use about 8/3 × d_model to match a 4 × d_model GELU MLP in parameters.">{num('ffnDim')}</Field>
         {cfg.ffnType === 'moe-swiglu' && (
           <>
-            <Field label="Experts">{num('experts')}</Field>
-            <Field label="Top-k active">{num('topK')}</Field>
+            <Field label="Experts" help="Expert FFNs per layer. All are stored in memory.">{num('experts')}</Field>
+            <Field label="Top-k active" help="Experts each token is routed to. Compute per token scales with this, not with the expert count.">{num('topK')}</Field>
           </>
         )}
-        <Field label="Normalization">{sel('norm', [['layernorm', 'LayerNorm'], ['rmsnorm', 'RMSNorm'], ['none', 'None']])}</Field>
-        <Field label="Placement">{sel('placement', [['pre', 'Pre-norm'], ['post', 'Post-norm'], ['sandwich', 'Sandwich'], ['deepnorm', 'DeepNorm']])}</Field>
-        <Field label="Positions">{sel('pos', [['rope', 'RoPE'], ['alibi', 'ALiBi'], ['learned', 'Learned absolute'], ['sinusoidal', 'Sinusoidal']])}</Field>
-        <Field label="QK-norm">{sel('qkNorm', [['false', 'Off'], ['true', 'On']])}</Field>
-        <Field label="Tied embeddings">{sel('tied', [['false', 'No'], ['true', 'Yes']])}</Field>
-        <Field label="Biases">{sel('bias', [['false', 'No'], ['true', 'Yes']])}</Field>
+        <Field label="Normalization" help="Rescales token vectors so the residual stream does not blow up with depth.">{sel('norm', [['layernorm', 'LayerNorm'], ['rmsnorm', 'RMSNorm'], ['none', 'None']])}</Field>
+        <Field label="Placement" help="Where the norm sits relative to the residual add. Pre-norm keeps a clean gradient path and is the modern default.">{sel('placement', [['pre', 'Pre-norm'], ['post', 'Post-norm'], ['sandwich', 'Sandwich'], ['deepnorm', 'DeepNorm']])}</Field>
+        <Field label="Positions" help="How the model knows token order. RoPE and ALiBi are relative and extend to longer contexts; learned tables cannot.">{sel('pos', [['rope', 'RoPE'], ['alibi', 'ALiBi'], ['learned', 'Learned absolute'], ['sinusoidal', 'Sinusoidal']])}</Field>
+        <Field label="QK-norm" help="Normalizes queries and keys before attention to stop logit growth and loss spikes in large runs.">{sel('qkNorm', [['false', 'Off'], ['true', 'On']])}</Field>
+        <Field label="Tied embeddings" help="Reuse the input embedding table as the output layer. Saves vocab × d_model parameters.">{sel('tied', [['false', 'No'], ['true', 'Yes']])}</Field>
+        <Field label="Biases" help="Additive bias vectors in linear layers. Modern LLMs drop them: tiny savings, slightly more stable training.">{sel('bias', [['false', 'No'], ['true', 'Yes']])}</Field>
       </div>
     </div>
   );
@@ -140,8 +139,9 @@ export function BlockDiagram({ cfg }: { cfg: ArchConfig }) {
   );
 }
 
-export function ArchReportView({ cfg, presetId }: { cfg: ArchConfig; presetId?: string }) {
+export function ArchReportView({ cfg, presetId, base }: { cfg: ArchConfig; presetId?: string; base?: ArchConfig }) {
   const r = analyze(cfg);
+  const b = base ? analyze(base) : undefined;
   const preset = ARCH_PRESETS.find((p) => p.id === presetId);
   const unchanged = preset && JSON.stringify(preset.cfg) === JSON.stringify(cfg);
   const kvVariants = [
@@ -152,26 +152,16 @@ export function ArchReportView({ cfg, presetId }: { cfg: ArchConfig; presetId?: 
   return (
     <div className="arch-report">
       <div className="kpis">
-        <div className="kpi">
-          <div className="kpi-label">Parameters <ProvBadge p="formula" /></div>
-          <div className="kpi-value">{paramsFmt(r.total)}</div>
-          <div className="kpi-sub">{r.active !== r.total ? `${paramsFmt(r.active)} active per token` : 'dense'}{unchanged ? ` · published: ${preset!.published} ✓` : ''}</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">Forward FLOPs / token <ProvBadge p="formula" /></div>
-          <div className="kpi-value">{(r.flopsPerToken / 1e9).toFixed(2)} GFLOP</div>
-          <div className="kpi-sub">2·N + 2·L·ctx·d_attn (Kaplan) at full context</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">KV cache <ProvBadge p="formula" /></div>
-          <div className="kpi-value">{bytesFmt(r.kvBytesPerToken)}/tok</div>
-          <div className="kpi-sub">{bytesFmt(r.kvBytesAtCtx)} for one {fmtNum(cfg.ctx)}-token sequence</div>
-        </div>
-        <div className="kpi">
-          <div className="kpi-label">Memory <ProvBadge p="formula" /></div>
-          <div className="kpi-value">{bytesFmt(r.weightsBytes)}</div>
-          <div className="kpi-sub">weights · training w/ Adam ≈ {bytesFmt(r.trainBytes)} + activations</div>
-        </div>
+        <Kpi
+          label="Parameters"
+          prov="formula"
+          value={paramsFmt(r.total)}
+          sub={`${r.active !== r.total ? `${paramsFmt(r.active)} active per token` : 'dense'}${unchanged ? ` · published: ${preset!.published} ✓` : ''}`}
+          delta={kd(r.total, b?.total, null, paramsFmt)}
+        />
+        <Kpi label="Forward FLOPs / token" prov="formula" value={`${(r.flopsPerToken / 1e9).toFixed(2)} GFLOP`} sub="2·N + 2·L·ctx·d_attn (Kaplan) at full context" delta={kd(r.flopsPerToken, b?.flopsPerToken, true, gflopFmt)} />
+        <Kpi label="KV cache" prov="formula" value={`${bytesFmt(r.kvBytesPerToken)}/tok`} sub={`${bytesFmt(r.kvBytesAtCtx)} for one ${fmtNum(cfg.ctx)}-token sequence`} delta={kd(r.kvBytesPerToken, b?.kvBytesPerToken, true, (x) => `${bytesFmt(x)}/tok`)} />
+        <Kpi label="Memory" prov="formula" value={bytesFmt(r.weightsBytes)} sub={`weights · training w/ Adam ≈ ${bytesFmt(r.trainBytes)} + activations`} delta={kd(r.weightsBytes, b?.weightsBytes, true, bytesFmt)} />
       </div>
       <h3>Where the parameters live</h3>
       <HBars

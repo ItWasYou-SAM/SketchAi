@@ -65,7 +65,7 @@ export function VariantBar() {
   return (
     <aside className={`float sketch-card stage-panel variant-bar ${collapsed ? 'collapsed' : ''}`} aria-label="Template variants">
       <div className="sp-head">
-        <Link href="/" className="sp-badge" title="Back to all templates">
+        <Link href="/templates" className="sp-badge" title="Back to all templates">
           {t.kind === 'system' ? 'System template' : 'Component template'}
         </Link>
         <button className="icon-btn" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand variants' : 'Collapse variants'}>

@@ -1,5 +1,6 @@
-import { TemplatesPage } from '@/ui/TemplatesPage';
+import { redirect } from 'next/navigation';
 
+// Everyone lands in the sandbox first; the templates gallery lives at /templates.
 export default function Page() {
-  return <TemplatesPage />;
+  redirect('/sandbox');
 }

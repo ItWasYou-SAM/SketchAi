@@ -7,8 +7,10 @@ import { DEFAULT_ASSUMPTIONS, runAsr, runLlm, runTts, type PerfAssumptions } fro
 import { ASR_PRESETS, TTS_PRESETS, analyzeAsr, analyzeTts, validate, type AsrConfig, type TtsConfig } from '../../lab/speech';
 import { HBars } from '../Charts';
 import { fmtNum } from '../format';
-import { ArchBuilder, ArchReportView, BlockDiagram } from '../ModelLab';
-import { KIND_LABEL, bytesFmt, gflopFmt, msFmt, paramsFmt, type Design } from './fmt';
+import { ArchBuilder, ArchReportView } from '../ModelLab';
+import { ArchDiagram, ArchLegend } from './ArchDiagram';
+import { BlockAnatomy, ChoiceNotes, CompareBar } from './Explain';
+import { KIND_LABEL, bytesFmt, gflopFmt, kd, msFmt, paramsFmt, type Design } from './fmt';
 import { Field, Flow, GpuSelect, Kpi, NumInput } from './shared';
 
 const DEFAULTS: Record<Design['kind'], Design> = {
@@ -29,6 +31,9 @@ function useSavedModels() {
 
 export function ModelDesigner({ design, setDesign }: { design: Design; setDesign: (d: Design) => void }) {
   const saved = useSavedModels();
+  const [pinned, setPinned] = useState<Design | null>(null);
+  // a baseline only means something for the same kind of model
+  const baseline = pinned && pinned.kind === design.kind ? pinned : null;
   const problems = design.kind === 'llm' ? validate('llm', design.cfg) : design.kind === 'asr' ? validate('asr', design.cfg) : validate('tts', design.cfg);
   const presets: { key: string; label: string; d: Design }[] = [
     ...(design.kind === 'llm' ? ARCH_PRESETS.map((p) => ({ key: p.id, label: `${p.name} (${p.published})`, d: { kind: 'llm', cfg: p.cfg, source: p.name } as Design })) : []),
@@ -72,32 +77,58 @@ export function ModelDesigner({ design, setDesign }: { design: Design; setDesign
           {design.kind === 'tts' && <TtsBuilder cfg={design.cfg} set={(cfg) => setDesign({ ...design, cfg })} />}
           <SaveBox design={design} />
         </aside>
-        <div className="panel lab-diagram">
-          <h3>How data flows</h3>
-          {design.kind === 'llm' && <BlockDiagram cfg={design.cfg} />}
-          {design.kind === 'asr' && <Flow title="Speech to text" steps={asrSteps(design.cfg)} />}
-          {design.kind === 'tts' && <Flow title="Text to speech" steps={ttsSteps(design.cfg)} />}
-        </div>
-        <div className="panel lab-report">
-          {problems.length > 0 ? (
-            <div className="lab-problems" role="alert">
-              <h3>Fix these to see the numbers</h3>
-              <ul>
-                {problems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
+        <div className="lab-main">
+          <section className="panel lab-diagram arch-panel" aria-labelledby="arch-h">
+            <div className="arch-figure">
+              <h3 id="arch-h">{design.kind === 'llm' ? 'Architecture and data flow' : 'How data flows'}</h3>
+              {design.kind === 'llm' && <ArchDiagram cfg={design.cfg} />}
+              {design.kind === 'asr' && <Flow title="Speech to text" steps={asrSteps(design.cfg)} />}
+              {design.kind === 'tts' && <Flow title="Text to speech" steps={ttsSteps(design.cfg)} />}
             </div>
-          ) : (
-            <>
-              {design.kind === 'llm' && <ArchReportView cfg={design.cfg} presetId={ARCH_PRESETS.find((p) => p.name === design.source)?.id} />}
-              {design.kind === 'asr' && <AsrReportView cfg={design.cfg} />}
-              {design.kind === 'tts' && <TtsReportView cfg={design.cfg} />}
-              <RunPanel design={design} />
-            </>
-          )}
+            <div className="arch-side">
+              {design.kind === 'llm' && problems.length === 0 && <BlockAnatomy cfg={design.cfg} />}
+              {design.kind === 'llm' && <ArchLegend />}
+              {design.kind !== 'llm' && (
+                <p className="muted small">
+                  Each box is one stage; “×” marks stages repeated once per layer. Change the shape on the left and the stages, sizes and costs update together.
+                </p>
+              )}
+            </div>
+          </section>
+          <div className="panel lab-report">
+            {problems.length > 0 ? (
+              <div className="lab-problems" role="alert">
+                <h3>Fix these to see the numbers</h3>
+                <ul>
+                  {problems.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <>
+                <CompareBar design={design} baseline={baseline} options={presets} setBaseline={setPinned} />
+                {design.kind === 'llm' && <ArchReportView cfg={design.cfg} presetId={ARCH_PRESETS.find((p) => p.name === design.source)?.id} base={baseline?.kind === 'llm' ? baseline.cfg : undefined} />}
+                {design.kind === 'asr' && <AsrReportView cfg={design.cfg} base={baseline?.kind === 'asr' ? baseline.cfg : undefined} />}
+                {design.kind === 'tts' && <TtsReportView cfg={design.cfg} base={baseline?.kind === 'tts' ? baseline.cfg : undefined} />}
+                <RunPanel design={design} baseline={baseline} />
+              </>
+            )}
+          </div>
         </div>
       </div>
+      {design.kind === 'llm' && problems.length === 0 && (
+        <div className="panel">
+          <ChoiceNotes
+            cfg={design.cfg}
+            base={baseline?.kind === 'llm' ? baseline.cfg : undefined}
+            onTry={(patch) => {
+              if (!baseline) setPinned({ ...design, source: `${design.source} (pinned)` });
+              setDesign({ ...design, cfg: { ...design.cfg, ...patch } });
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -194,16 +225,17 @@ const ttsSteps = (c: TtsConfig) => [
 
 // ---------------------------------------------------------------- reports
 
-function AsrReportView({ cfg }: { cfg: AsrConfig }) {
+function AsrReportView({ cfg, base }: { cfg: AsrConfig; base?: AsrConfig }) {
   const r = analyzeAsr(cfg);
+  const b = base ? analyzeAsr(base) : undefined;
   const preset = ASR_PRESETS.find((p) => JSON.stringify(p.cfg) === JSON.stringify(cfg));
   return (
     <div className="arch-report">
       <div className="kpis">
-        <Kpi label="Parameters" prov="formula" value={paramsFmt(r.total)} sub={preset ? `published: ${preset.published} ✓` : `${paramsFmt(r.encoder)} encoder · ${paramsFmt(r.decoder)} decoder`} />
-        <Kpi label={`Encoder / ${r.secondsPerWindow.toFixed(0)} s window`} prov="formula" value={gflopFmt(r.encFlopsPerWindow)} sub="one parallel pass per window" />
-        <Kpi label={cfg.decLayers ? 'Decoder / text token' : 'CTC head / frame'} prov="formula" value={gflopFmt(r.decFlopsPerToken)} sub={cfg.decLayers ? 'incl. cross-attention to the audio' : 'labels every frame in parallel'} />
-        <Kpi label="Weights" prov="formula" value={bytesFmt(r.weightsBytes)} />
+        <Kpi label="Parameters" prov="formula" value={paramsFmt(r.total)} sub={preset ? `published: ${preset.published} ✓` : `${paramsFmt(r.encoder)} encoder · ${paramsFmt(r.decoder)} decoder`} delta={kd(r.total, b?.total, null, paramsFmt)} />
+        <Kpi label={`Encoder / ${r.secondsPerWindow.toFixed(0)} s window`} prov="formula" value={gflopFmt(r.encFlopsPerWindow)} sub="one parallel pass per window" delta={kd(r.encFlopsPerWindow, b?.encFlopsPerWindow, true, gflopFmt)} />
+        <Kpi label={cfg.decLayers ? 'Decoder / text token' : 'CTC head / frame'} prov="formula" value={gflopFmt(r.decFlopsPerToken)} sub={cfg.decLayers ? 'incl. cross-attention to the audio' : 'labels every frame in parallel'} delta={kd(r.decFlopsPerToken, b?.decFlopsPerToken, true, gflopFmt)} />
+        <Kpi label="Weights" prov="formula" value={bytesFmt(r.weightsBytes)} delta={kd(r.weightsBytes, b?.weightsBytes, true, bytesFmt)} />
       </div>
       <h3>Where the parameters live</h3>
       <HBars
@@ -217,15 +249,16 @@ function AsrReportView({ cfg }: { cfg: AsrConfig }) {
   );
 }
 
-function TtsReportView({ cfg }: { cfg: TtsConfig }) {
+function TtsReportView({ cfg, base }: { cfg: TtsConfig; base?: TtsConfig }) {
   const r = analyzeTts(cfg);
+  const b = base ? analyzeTts(base) : undefined;
   return (
     <div className="arch-report">
       <div className="kpis">
-        <Kpi label="Parameters" prov="formula" value={paramsFmt(r.total)} sub={`${paramsFmt(r.lm)} LM · ${paramsFmt(r.vocoder)} vocoder`} />
-        <Kpi label="Steps per second of audio" prov="formula" value={fmtNum(r.tokensPerAudioSecond)} sub={cfg.flattened ? `${cfg.frameRate} frames × ${cfg.codebooks} codebooks` : `${cfg.frameRate} frames, all codebooks at once`} />
-        <Kpi label="KV cache" prov="formula" value={`${bytesFmt(r.kvBytesPerToken)}/step`} />
-        <Kpi label="Weights" prov="formula" value={bytesFmt(r.weightsBytes)} />
+        <Kpi label="Parameters" prov="formula" value={paramsFmt(r.total)} sub={`${paramsFmt(r.lm)} LM · ${paramsFmt(r.vocoder)} vocoder`} delta={kd(r.total, b?.total, null, paramsFmt)} />
+        <Kpi label="Steps per second of audio" prov="formula" value={fmtNum(r.tokensPerAudioSecond)} sub={cfg.flattened ? `${cfg.frameRate} frames × ${cfg.codebooks} codebooks` : `${cfg.frameRate} frames, all codebooks at once`} delta={kd(r.tokensPerAudioSecond, b?.tokensPerAudioSecond, true, fmtNum)} />
+        <Kpi label="KV cache" prov="formula" value={`${bytesFmt(r.kvBytesPerToken)}/step`} delta={kd(r.kvBytesPerToken, b?.kvBytesPerToken, true, (x) => `${bytesFmt(x)}/step`)} />
+        <Kpi label="Weights" prov="formula" value={bytesFmt(r.weightsBytes)} delta={kd(r.weightsBytes, b?.weightsBytes, true, bytesFmt)} />
       </div>
       <p className="muted small">Shapes in the presets are illustrative of open codec-LM TTS models, not a specific product’s published config.</p>
     </div>
@@ -234,7 +267,7 @@ function TtsReportView({ cfg }: { cfg: TtsConfig }) {
 
 // ---------------------------------------------------------------- run
 
-function RunPanel({ design }: { design: Design }) {
+function RunPanel({ design, baseline }: { design: Design; baseline: Design | null }) {
   const [gpu, setGpu] = useState('h100');
   const [nGpu, setNGpu] = useState(1);
   const [prompt, setPrompt] = useState(1000);
@@ -289,49 +322,52 @@ function RunPanel({ design }: { design: Design }) {
           <NumInput value={a.bwEff} min={0.05} step={0.05} onChange={(v) => setA({ ...a, bwEff: Math.min(1, Math.max(0.05, v)) })} />
         </Field>
       </div>
-      {design.kind === 'llm' && <LlmRunView cfg={design.cfg} gpu={gpu} nGpu={nGpu} w={{ promptTokens: prompt, outputTokens: output, thinkingTokens: system2 ? thinking : 0, batch }} a={a} />}
-      {design.kind === 'asr' && <AsrRunView cfg={design.cfg} gpu={gpu} seconds={audio} a={a} />}
-      {design.kind === 'tts' && <TtsRunView cfg={design.cfg} gpu={gpu} seconds={audio} a={a} />}
+      {design.kind === 'llm' && <LlmRunView cfg={design.cfg} base={baseline?.kind === 'llm' ? baseline.cfg : undefined} gpu={gpu} nGpu={nGpu} w={{ promptTokens: prompt, outputTokens: output, thinkingTokens: system2 ? thinking : 0, batch }} a={a} />}
+      {design.kind === 'asr' && <AsrRunView cfg={design.cfg} base={baseline?.kind === 'asr' ? baseline.cfg : undefined} gpu={gpu} seconds={audio} a={a} />}
+      {design.kind === 'tts' && <TtsRunView cfg={design.cfg} base={baseline?.kind === 'tts' ? baseline.cfg : undefined} gpu={gpu} seconds={audio} a={a} />}
     </section>
   );
 }
 
-function LlmRunView({ cfg, gpu, nGpu, w, a }: { cfg: ArchConfig; gpu: string; nGpu: number; w: Parameters<typeof runLlm>[3]; a: PerfAssumptions }) {
+function LlmRunView({ cfg, base, gpu, nGpu, w, a }: { cfg: ArchConfig; base?: ArchConfig; gpu: string; nGpu: number; w: Parameters<typeof runLlm>[3]; a: PerfAssumptions }) {
   const r = runLlm(cfg, gpu, nGpu, w, a);
+  const b = base ? runLlm(base, gpu, nGpu, w, a) : undefined;
   const params = analyze(cfg);
   return (
     <div className="kpis">
       <Kpi label="Fits in memory" prov="formula" tone={r.fits ? undefined : 'bad'} value={r.fits ? 'Yes' : 'No'} sub={`needs ${r.memGB.toFixed(1)} GB (weights ${bytesFmt(params.weightsBytes)} + KV)`} />
-      <Kpi label="Time to first token" prov="estimate" value={msFmt(r.ttftMs)} sub="prefill is compute-bound" />
-      <Kpi label="Decode speed" prov="estimate" value={`${r.tokPerS.toFixed(0)} tok/s`} sub="per request; bandwidth-bound" />
+      <Kpi label="Time to first token" prov="estimate" value={msFmt(r.ttftMs)} sub="prefill is compute-bound" delta={kd(r.ttftMs, b?.ttftMs, true, msFmt)} />
+      <Kpi label="Decode speed" prov="estimate" value={`${r.tokPerS.toFixed(0)} tok/s`} sub="per request; bandwidth-bound" delta={kd(r.tokPerS, b?.tokPerS, false, (x) => `${x.toFixed(0)} tok/s`)} />
       {w.thinkingTokens > 0 && <Kpi label="Thinking" prov="estimate" value={msFmt(r.thinkMs)} sub={`${fmtNum(w.thinkingTokens)} hidden tokens before the answer`} tone="warn" />}
-      <Kpi label="Full answer" prov="estimate" value={msFmt(r.totalMs)} sub={`${fmtNum(w.outputTokens)} answer tokens`} />
-      <Kpi label="Max concurrent" prov="formula" value={fmtNum(r.maxBatch)} sub="requests whose KV cache fits" tone={r.maxBatch < 1 ? 'bad' : undefined} />
+      <Kpi label="Full answer" prov="estimate" value={msFmt(r.totalMs)} sub={`${fmtNum(w.outputTokens)} answer tokens`} delta={kd(r.totalMs, b?.totalMs, true, msFmt)} />
+      <Kpi label="Max concurrent" prov="formula" value={fmtNum(r.maxBatch)} sub="requests whose KV cache fits" tone={r.maxBatch < 1 ? 'bad' : undefined} delta={kd(r.maxBatch, b?.maxBatch, false, fmtNum)} />
     </div>
   );
 }
 
-function AsrRunView({ cfg, gpu, seconds, a }: { cfg: AsrConfig; gpu: string; seconds: number; a: PerfAssumptions }) {
+function AsrRunView({ cfg, base, gpu, seconds, a }: { cfg: AsrConfig; base?: AsrConfig; gpu: string; seconds: number; a: PerfAssumptions }) {
   const r = runAsr(cfg, gpu, { audioSeconds: seconds, tokensPerSecond: 3.3 }, a);
+  const b = base ? runAsr(base, gpu, { audioSeconds: seconds, tokensPerSecond: 3.3 }, a) : undefined;
   const win = analyzeAsr(cfg).secondsPerWindow;
   return (
     <div className="kpis">
       <Kpi label="Fits in memory" prov="formula" tone={r.fits ? undefined : 'bad'} value={r.fits ? 'Yes' : 'No'} sub={`${r.memGB.toFixed(2)} GB of weights`} />
-      <Kpi label="Encode" prov="estimate" value={msFmt(r.encodeMs)} sub={`${Math.ceil(seconds / win)} × ${win.toFixed(0)} s window`} />
-      <Kpi label={cfg.decLayers ? 'Decode transcript' : 'CTC labelling'} prov="estimate" value={msFmt(r.decodeMs)} sub={cfg.decLayers ? `≈ ${Math.round(seconds * 3.3)} tokens` : 'parallel'} />
-      <Kpi label="Real-time factor" prov="estimate" value={r.rtf.toFixed(3)} sub={`${(1 / r.rtf).toFixed(0)}× faster than real time`} tone={r.rtf > 1 ? 'bad' : undefined} />
+      <Kpi label="Encode" prov="estimate" value={msFmt(r.encodeMs)} sub={`${Math.ceil(seconds / win)} × ${win.toFixed(0)} s window`} delta={kd(r.encodeMs, b?.encodeMs, true, msFmt)} />
+      <Kpi label={cfg.decLayers ? 'Decode transcript' : 'CTC labelling'} prov="estimate" value={msFmt(r.decodeMs)} sub={cfg.decLayers ? `≈ ${Math.round(seconds * 3.3)} tokens` : 'parallel'} delta={kd(r.decodeMs, b?.decodeMs, true, msFmt)} />
+      <Kpi label="Real-time factor" prov="estimate" value={r.rtf.toFixed(3)} sub={`${(1 / r.rtf).toFixed(0)}× faster than real time`} tone={r.rtf > 1 ? 'bad' : undefined} delta={kd(r.rtf, b?.rtf, true, (x) => x.toFixed(3))} />
     </div>
   );
 }
 
-function TtsRunView({ cfg, gpu, seconds, a }: { cfg: TtsConfig; gpu: string; seconds: number; a: PerfAssumptions }) {
+function TtsRunView({ cfg, base, gpu, seconds, a }: { cfg: TtsConfig; base?: TtsConfig; gpu: string; seconds: number; a: PerfAssumptions }) {
   const r = runTts(cfg, gpu, { audioSeconds: seconds }, a);
+  const b = base ? runTts(base, gpu, { audioSeconds: seconds }, a) : undefined;
   return (
     <div className="kpis">
       <Kpi label="Fits in memory" prov="formula" tone={r.fits ? undefined : 'bad'} value={r.fits ? 'Yes' : 'No'} sub={`${r.memGB.toFixed(2)} GB`} />
-      <Kpi label="First audio" prov="estimate" value={msFmt(r.firstAudioMs)} sub="first 0.5 s ready to play" />
-      <Kpi label="Whole clip" prov="estimate" value={msFmt(r.totalMs)} sub={`${seconds} s of speech`} />
-      <Kpi label="Real-time factor" prov="estimate" value={r.rtf.toFixed(3)} sub={r.rtf < 1 ? 'can stream without gaps' : 'slower than real time: playback would stall'} tone={r.rtf >= 1 ? 'bad' : undefined} />
+      <Kpi label="First audio" prov="estimate" value={msFmt(r.firstAudioMs)} sub="first 0.5 s ready to play" delta={kd(r.firstAudioMs, b?.firstAudioMs, true, msFmt)} />
+      <Kpi label="Whole clip" prov="estimate" value={msFmt(r.totalMs)} sub={`${seconds} s of speech`} delta={kd(r.totalMs, b?.totalMs, true, msFmt)} />
+      <Kpi label="Real-time factor" prov="estimate" value={r.rtf.toFixed(3)} sub={r.rtf < 1 ? 'can stream without gaps' : 'slower than real time: playback would stall'} tone={r.rtf >= 1 ? 'bad' : undefined} delta={kd(r.rtf, b?.rtf, true, (x) => x.toFixed(3))} />
     </div>
   );
 }

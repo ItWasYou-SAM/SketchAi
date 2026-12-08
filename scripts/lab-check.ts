@@ -142,5 +142,31 @@ const M = (n: number) => `${(n / 1e6).toFixed(3)}M`;
   check('first thinking token comes with the first-token time', Math.abs(th.thinkMs) < 1e-9 && th.answerMs > 0);
 }
 
+// ---------------------------------------------------------------- choice explainer + baseline compare
+{
+  const E = await import('../src/lab/explain');
+  const { ARCH_PRESETS, analyze } = await import('../src/lab/analytic');
+  const llama = ARCH_PRESETS.find((x) => x.id === 'llama8b')!.cfg;
+  const notes = E.explainChoices(llama);
+  const att = notes.find((n) => n.id === 'attention')!;
+  check('explain: GQA vs MHA KV cache is the head ratio (32/8 = 4×)', near(att.measure!.alt / att.measure!.mine, llama.heads / llama.kvHeads, 1e-9), `${att.measure!.alt / att.measure!.mine}`);
+  check('explain: attention measure matches analyze()', att.measure!.mine === analyze(llama).kvBytesAtCtx && att.measure!.alt === analyze({ ...llama, ...att.alt!.patch }).kvBytesAtCtx);
+  check('explain: every measure is finite and positive', notes.every((n) => !n.measure || (n.measure.mine > 0 && n.measure.alt > 0 && Number.isFinite(n.measure.mine + n.measure.alt))));
+  check('explain: every alternative actually changes the config', notes.every((n) => !n.alt || E.configDiff(llama, { ...llama, ...n.alt.patch }).length > 0));
+  const moe = E.explainChoices(ARCH_PRESETS.find((x) => x.id === 'mixtral')!.cfg).find((n) => n.id === 'ffn')!;
+  check('explain: MoE shows active < stored parameters', moe.measure!.mine < moe.measure!.alt);
+  const tied = E.explainChoices({ ...llama, tied: true }).find((n) => n.id === 'tied')!;
+  check('explain: untying adds exactly vocab × d_model', tied.measure!.alt - tied.measure!.mine === llama.vocab * llama.dModel);
+  check('explain: no placement card without a norm', !E.explainChoices({ ...llama, norm: 'none' }).some((n) => n.id === 'placement'));
+  const presetsOk = ARCH_PRESETS.every((p) => E.explainChoices(p.cfg).every((n) => !n.measure || Number.isFinite(n.measure.mine)));
+  check('explain: all presets explain cleanly', presetsOk);
+
+  check('diff: one changed key', JSON.stringify(E.configDiff(llama, { ...llama, kvHeads: 1 })) === JSON.stringify([{ key: 'kvHeads', from: 8, to: 1 }]));
+  check('delta: equal → same', E.delta(5, 5, true).tone === 'same');
+  check('delta: lower is better', E.delta(1, 4, true).tone === 'better' && E.delta(1, 4, true).text === '4.0× less');
+  check('delta: higher is better', E.delta(4, 1, false).tone === 'better' && E.delta(4, 1, false).text === '4.0×');
+  check('delta: neutral and small changes still show', E.delta(101, 100, null).tone === 'neutral' && E.delta(1001, 1000, true).text === '+0.1%');
+}
+
 console.log(failed ? `\n${failed} LAB CHECK(S) FAILED` : '\nALL LAB CHECKS PASS');
 process.exit(failed ? 1 : 0);

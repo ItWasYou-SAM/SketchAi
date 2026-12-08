@@ -31,7 +31,14 @@ export function GpuSelect({ value, onChange }: { value: string; onChange: (id: s
   );
 }
 
-export function Kpi({ label, value, sub, prov, tone }: { label: string; value: string; sub?: string; prov?: 'formula' | 'doc' | 'estimate'; tone?: 'bad' | 'warn' }) {
+export interface KpiDelta {
+  text: string;
+  tone: 'better' | 'worse' | 'same' | 'neutral';
+  /** The baseline's value, already formatted. */
+  base: string;
+}
+
+export function Kpi({ label, value, sub, prov, tone, delta }: { label: string; value: string; sub?: string; prov?: 'formula' | 'doc' | 'estimate'; tone?: 'bad' | 'warn'; delta?: KpiDelta }) {
   return (
     <div className={`kpi ${tone ? `tone-${tone}` : ''}`}>
       <div className="kpi-label">
@@ -39,6 +46,13 @@ export function Kpi({ label, value, sub, prov, tone }: { label: string; value: s
       </div>
       <div className="kpi-value">{value}</div>
       {sub && <div className="kpi-sub">{sub}</div>}
+      {delta && (
+        <div className={`kpi-delta d-${delta.tone}`}>
+          <b>{delta.text}</b>
+          <span> vs {delta.base}</span>
+          {(delta.tone === 'better' || delta.tone === 'worse') && <em>{delta.tone}</em>}
+        </div>
+      )}
     </div>
   );
 }

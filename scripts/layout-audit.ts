@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 
 const BASE = process.env.AISD_URL ?? 'http://localhost:3000';
 const WIDTHS: [number, number][] = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [768, 1024], [390, 844]];
-const PAGES = ['/', '/sandbox', '/learn', '/lab', '/library', '/stage/retrieval'];
+const PAGES = ['/templates', '/sandbox', '/learn', '/lab', '/library', '/stage/retrieval'];
 let problems = 0;
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome-stable' });
 for (const [w, h] of WIDTHS) {
