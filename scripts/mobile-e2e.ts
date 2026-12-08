@@ -35,7 +35,7 @@ for (const [label, dev] of [['phone', devices['iPhone 13']], ['tablet', devices[
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript('window.__name = (f) => f');
 
-  for (const path of ['/', '/learn', '/lab', '/library', '/sandbox', '/stage/retrieval']) {
+  for (const path of ['/templates', '/learn', '/lab', '/library', '/sandbox', '/stage/retrieval']) {
     await p.goto(BASE + path, { waitUntil: 'networkidle' });
     await p.waitForTimeout(800);
     const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

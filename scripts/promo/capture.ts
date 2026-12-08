@@ -214,7 +214,7 @@ async function centreOn(p: Page, fx: number, fy: number, zoom: number) {
   }
   // the template editor: make a template, then edit it
   if (want('page-editor')) {
-    await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    await p.goto(`${BASE}/templates`, { waitUntil: 'networkidle' });
     await p.getByRole('button', { name: /new template/i }).first().click();
     await p.waitForTimeout(500);
     await p.locator('dialog input, [role=dialog] input').first().fill('Support copilot');

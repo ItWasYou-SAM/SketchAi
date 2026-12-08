@@ -19,7 +19,7 @@ export function TemplateEditor({ tid }: { tid: string }) {
         <main className="path">
           <h1>That template isn’t in this notebook</h1>
           <p className="muted">It may have been deleted, or it was made in another browser — templates live in the browser you made them in. Export and import moves them.</p>
-          <Link className="btn btn-primary" href="/">
+          <Link className="btn btn-primary" href="/templates">
             All templates
           </Link>
         </main>

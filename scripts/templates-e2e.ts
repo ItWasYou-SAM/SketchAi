@@ -39,7 +39,7 @@ async function main() {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const shot = (f: string) => page.screenshot({ path: join(OUT, f) });
 
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'New template' }).first().click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('My Retriever');
   await page.getByLabel('Show it in the palette under').selectOption('Retrieval');
@@ -76,7 +76,7 @@ async function main() {
   await shot('3-retriever-v2.png');
 
   // a whole system that uses the retriever
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'New template' }).first().click();
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('My RAG');
   await page.getByText('Whole system').click();
@@ -106,7 +106,7 @@ async function main() {
   await sleep(2500);
   st = await state(page);
   check('reload keeps the unsaved swap as a draft', (await page.locator('.vb-dirty').count()) > 0 && st.types.some((t) => t.startsWith('tpl:')));
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await sleep(800);
   const cards = await page.locator('.tg-mine h3').allTextContents();
   check('home lists both templates', cards.includes('My Retriever') && cards.includes('My RAG'), JSON.stringify(cards));
@@ -122,8 +122,8 @@ async function main() {
 
   // two tabs: a save in one must not be wiped by a stale write from the other
   const tabB = await context.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await tabB.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
+  await tabB.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await sleep(800);
   const createIn = async (p: Page, name: string) => {
     await p.getByRole('button', { name: 'New template' }).first().click();
@@ -134,7 +134,7 @@ async function main() {
   };
   await createIn(page, 'Made in tab A');
   await createIn(tabB, 'Made in tab B');
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await sleep(800);
   const both = await page.locator('.tg-mine h3').allTextContents();
   check('two tabs: neither tab loses the other one’s templates', both.includes('Made in tab A') && both.includes('Made in tab B'), JSON.stringify(both));
@@ -145,7 +145,7 @@ async function main() {
   await page.goto(BASE + '/learn', { waitUntil: 'networkidle' });
   await sleep(1500);
   check('corrupt template storage does not hang the Learn path', (await page.locator('.cover-cta a.btn-primary').count()) === 1);
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/templates', { waitUntil: 'networkidle' });
   await sleep(1000);
   check('corrupt template storage: home still loads', await page.getByRole('button', { name: 'New template' }).first().isEnabled());
   await browser.close();

@@ -171,7 +171,7 @@ export function Crumb() {
         </>
       ) : mode === 'template' ? (
         <>
-          <Link href="/" className="crumb-up">
+          <Link href="/templates" className="crumb-up">
             Templates
           </Link>
           <ChevronRight size={14} aria-hidden="true" className="crumb-sep" />

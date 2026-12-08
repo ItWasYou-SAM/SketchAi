@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { BookOpen, Boxes, Cpu, LayoutTemplate, Library as LibraryIcon, type LucideIcon } from 'lucide-react';
 
 const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
-  { href: '/', label: 'Templates', Icon: LayoutTemplate, match: (p) => p === '/' || p.startsWith('/templates') },
+  { href: '/templates', label: 'Templates', Icon: LayoutTemplate, match: (p) => p.startsWith('/templates') },
   { href: '/sandbox', label: 'Sandbox', Icon: Boxes, match: (p) => p === '/sandbox' },
   { href: '/learn', label: 'Learn', Icon: BookOpen, match: (p) => p === '/learn' || p.startsWith('/learn/') || p.startsWith('/stage') },
   { href: '/lab', label: 'Model Lab', Icon: Cpu, match: (p) => p === '/lab' },
@@ -23,7 +23,7 @@ export function Brand() {
   const path = usePathname() ?? '/';
   return (
     <div className="float sketch-card brandbox">
-      <Link href="/" className="brand" aria-label="Sketch-AI home">
+      <Link href="/sandbox" className="brand" aria-label="Sketch-AI home">
         <Logo />
         <b>Sketch-AI</b>
       </Link>
