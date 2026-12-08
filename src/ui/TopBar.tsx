@@ -7,7 +7,7 @@ import { BookOpen, Boxes, Cpu, LayoutTemplate, Library as LibraryIcon, type Luci
 const LINKS: { href: string; label: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
   { href: '/', label: 'Templates', Icon: LayoutTemplate, match: (p) => p === '/' || p.startsWith('/templates') },
   { href: '/sandbox', label: 'Sandbox', Icon: Boxes, match: (p) => p === '/sandbox' },
-  { href: '/learn', label: 'Learn', Icon: BookOpen, match: (p) => p === '/learn' || p.startsWith('/stage') },
+  { href: '/learn', label: 'Learn', Icon: BookOpen, match: (p) => p === '/learn' || p.startsWith('/learn/') || p.startsWith('/stage') },
   { href: '/lab', label: 'Model Lab', Icon: Cpu, match: (p) => p === '/lab' },
   { href: '/library', label: 'Library', Icon: LibraryIcon, match: (p) => p === '/library' },
 ];

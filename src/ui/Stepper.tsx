@@ -1,7 +1,7 @@
 'use client';
 // Bottom of the canvas: the guide, folded into a bar. The bar shows numbered steps (the example's tour in the
 // sandbox, the six stages in Learn) and a Guide button; the brief opens above it only when asked for.
-import { ChevronDown, ChevronRight, ChevronUp, Compass } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, ChevronUp, Compass } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { STAGES } from '../engine/curriculum';
@@ -61,6 +61,12 @@ export function Stepper() {
           <span className="gt-label">{mode === 'stage' ? 'Brief' : mode === 'template' ? 'Variants' : 'Guide'}</span>
           {open ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronUp size={15} aria-hidden="true" />}
         </button>
+        {mode === 'stage' && stageId && (
+          <Link href={`/learn/${stageId}`} className="guide-toggle guide-lesson" title="Read the lesson for this stage">
+            <BookOpen size={16} aria-hidden="true" />
+            <span className="gt-label">Lesson</span>
+          </Link>
+        )}
         <ol ref={row}>
           {items.map((it, i) => {
             const inner = (

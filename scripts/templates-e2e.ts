@@ -108,14 +108,14 @@ async function main() {
   check('reload keeps the unsaved swap as a draft', (await page.locator('.vb-dirty').count()) > 0 && st.types.some((t) => t.startsWith('tpl:')));
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await sleep(800);
-  const cards = await page.locator('.tpl-card:not(.starter) h3').allTextContents();
+  const cards = await page.locator('.tg-mine h3').allTextContents();
   check('home lists both templates', cards.includes('My Retriever') && cards.includes('My RAG'), JSON.stringify(cards));
   await shot('6-home.png');
   await page.goto(BASE + '/sandbox', { waitUntil: 'networkidle' });
   await sleep(1500);
   check('sandbox palette offers templates', (await page.locator('.lib-item[aria-label^="My RAG"]').count()) > 0);
   await page.goto(BASE + '/learn', { waitUntil: 'networkidle' });
-  check('learn page still shows the path', (await page.locator('.comic-panel').count()) === 6);
+  check('learn page still shows the path', (await page.locator('.lp-stage').count()) === 6);
 
   const real = errors.filter((e) => !/favicon|Download the React DevTools/.test(e));
   check('no page errors', real.length === 0, real.slice(0, 3).join(' | '));
@@ -136,7 +136,7 @@ async function main() {
   await createIn(tabB, 'Made in tab B');
   await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await sleep(800);
-  const both = await page.locator('.tpl-card:not(.starter) h3').allTextContents();
+  const both = await page.locator('.tg-mine h3').allTextContents();
   check('two tabs: neither tab loses the other one’s templates', both.includes('Made in tab A') && both.includes('Made in tab B'), JSON.stringify(both));
   await tabB.close();
 
