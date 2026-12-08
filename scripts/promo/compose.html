@@ -1,0 +1,373 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="fonts/fonts.css" />
+<script src="assets.js"></script>
+<style>
+  :root { --night: #13110f; --night-2: #1d1a17; --sand: #f6f3ee; --ink: #1f2328; --coral: #e8795c; --coral-deep: #cf5a3a; --mute: #8a8178; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--night); }
+  body { font-family: 'Inter', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  .layer { position: absolute; inset: 0; overflow: hidden; }
+  #bg { background: var(--night); }
+  #dither { position: absolute; inset: 0; width: 1920px; height: 1080px; image-rendering: pixelated; z-index: 30; pointer-events: none; }
+  .serif { font-family: 'Instrument Serif', serif; font-weight: 400; letter-spacing: -0.02em; line-height: 0.98; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  .hl { display: inline-block; background: var(--coral-deep); color: #fff; padding: 0 0.16em 0.04em; margin: 0 -0.04em; }
+  .hl-sand { background: var(--coral); color: var(--night); }
+  .word { display: inline-block; will-change: transform, opacity; }
+  .center { position: absolute; left: 0; right: 0; text-align: center; }
+  .kicker { font-size: 22px; letter-spacing: 0.62em; text-transform: uppercase; color: #e9e3da; font-weight: 500; }
+  .brandrow { display: flex; align-items: center; justify-content: center; gap: 26px; }
+  .brandrow img { width: 132px; height: 132px; object-fit: contain; }
+  .brandname { font-size: 112px; filter: blur(18px); opacity: 0.9; }
+  .tag { font-size: 30px; color: #d9d2c8; }
+  .tag b { color: #fff; font-weight: 600; }
+  /* the floating app window */
+  .win { position: absolute; border-radius: 16px; overflow: hidden; background: #fbfaf7; box-shadow: 0 50px 120px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.07); transform-origin: 50% 50%; will-change: transform, opacity; }
+  .win .chrome { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #efebe4; border-bottom: 1px solid #e2dcd0; }
+  .win .chrome i { width: 12px; height: 12px; border-radius: 50%; background: #d8d1c6; display: block; }
+  .win .chrome i:nth-child(1) { background: #ec8b73; } .win .chrome i:nth-child(2) { background: #e9c46a; } .win .chrome i:nth-child(3) { background: #8fc48f; }
+  .win .url { margin: 0 auto; width: 380px; height: 24px; border-radius: 8px; background: #fbfaf7; border: 1px solid #e2dcd0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #8a8178; }
+  .win .url span { filter: blur(5px); }
+  .win .shot { position: absolute; left: 0; top: 40px; right: 0; bottom: 0; overflow: hidden; background: #f6f3ee; }
+  .win .shot img { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+  .pill { position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 18px 10px 12px; border-radius: 12px; background: #fbfaf7; color: var(--ink); font-size: 22px; font-weight: 600; box-shadow: 0 16px 40px -12px rgba(0,0,0,.55); will-change: transform, opacity; }
+  .pill .dot { width: 30px; height: 30px; border-radius: 8px; background: var(--coral); display: grid; place-items: center; color: #fff; font-size: 17px; }
+  .counter { position: absolute; font-size: 18px; letter-spacing: 0.24em; color: #d9d2c8; }
+  .caption { position: absolute; font-size: 92px; color: #fff; }
+  .stats { position: absolute; display: flex; gap: 12px; }
+  .stats span { font-family: 'JetBrains Mono', monospace; font-size: 19px; padding: 8px 14px; border-radius: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #f1ece4; }
+  .stats span b { color: var(--coral); font-weight: 500; }
+  #wall { position: absolute; left: 50%; top: 50%; width: 4200px; height: 3000px; margin: -1500px 0 0 -2100px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 46px; transform-style: preserve-3d; will-change: transform; }
+  #wall div { border-radius: 14px; background-size: cover; background-position: top left; box-shadow: 0 30px 60px -20px rgba(0,0,0,.8); aspect-ratio: 16 / 9; }
+  .strip { position: absolute; left: 0; height: 200px; background-repeat: no-repeat; background-size: auto 100%; opacity: .16; filter: grayscale(.2); will-change: transform; }
+  .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,.55)); pointer-events: none; z-index: 40; }
+  .grain { position: absolute; inset: 0; z-index: 41; pointer-events: none; opacity: .06; mix-blend-mode: overlay; }
+</style>
+</head>
+<body>
+<div class="layer" id="bg"></div>
+<div class="layer" id="stage"></div>
+<canvas id="dither" width="192" height="108"></canvas>
+<div class="vignette" id="vig"></div>
+<canvas class="grain" id="grain" width="480" height="270"></canvas>
+<script>
+// ---------------------------------------------------------------- helpers
+const W = 1920, H = 1080, FPS = 60;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const eo = (k) => 1 - Math.pow(1 - k, 3);                     // ease out cubic
+const eio = (k) => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const eback = (k) => { const c = 1.5; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+const lerp = (a, b, k) => a + (b - a) * k;
+const $ = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+const stage = document.getElementById('stage');
+const bg = document.getElementById('bg');
+// a fixed hash per cell, so the dither is stable frame to frame (and sparkles on purpose)
+const hash = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+
+// words that rise in one by one: el contains .word spans
+function words(html) {
+  return html.split(/(<br\/>|<span class="hl[^"]*">.*?<\/span>|\s+)/).filter(Boolean).map((w) =>
+    w === '<br/>' || /^\s+$/.test(w) ? w : w.startsWith('<span') ? w.replace('class="hl', 'class="word hl') : `<span class="word">${w}</span>`).join('');
+}
+function riseWords(el, k, stagger = 0.12, dist = 60) {
+  const ws = el.querySelectorAll('.word');
+  ws.forEach((w, i) => {
+    const kk = eo(clamp((k - i * stagger) / (1 - Math.min(.9, stagger * (ws.length - 1))) ));
+    w.style.opacity = kk;
+    w.style.transform = `translateY(${(1 - kk) * dist}px)`;
+    w.style.filter = `blur(${(1 - kk) * 10}px)`;
+  });
+}
+
+// ---------------------------------------------------------------- dither: pixel noise bands and wipes
+const dc = document.getElementById('dither').getContext('2d');
+const dimg = dc.createImageData(192, 108);
+/** fill(x, y) → 0..1 coverage at cell; colour rgb; sparkle re-seeds 12×/s */
+function dither(t, cov, rgb) {
+  const d = dimg.data, s = Math.floor(t * 12);
+  for (let y = 0; y < 108; y++) for (let x = 0; x < 192; x++) {
+    const c = cov(x / 192, y / 108);
+    const on = c > 0 && (hash(x, y) * 0.75 + hash(x, y, s) * 0.25) < c;
+    const i = (y * 192 + x) * 4;
+    d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = on ? 255 : 0;
+  }
+  dc.putImageData(dimg, 0, 0);
+}
+const CORAL = [232, 121, 92], SAND = [246, 243, 238], NIGHT = [19, 17, 15], WHITE = [255, 255, 255];
+// a band rising from the bottom: dense at the edge, thinning upward
+const band = (h, soft = 0.22) => (x, y) => clamp((y - (1 - h)) / soft + 0.15 * Math.sin(x * 9 + y * 3));
+// a full-screen wipe: coverage sweeps up from the bottom with progress k (0 → none, 1 → full)
+const wipe = (k) => (x, y) => clamp((k * 1.6 - (1 - y)) / 0.6);
+const none = () => 0;
+
+// ---------------------------------------------------------------- film grain
+const gc = document.getElementById('grain').getContext('2d');
+const gimg = gc.createImageData(480, 270);
+function grain(t) {
+  const d = gimg.data, s = Math.floor(t * 24);
+  for (let i = 0; i < d.length; i += 4) { const v = hash(i, s) * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; }
+  gc.putImageData(gimg, 0, 0);
+}
+
+// ---------------------------------------------------------------- footage
+const A = window.ASSETS;
+const stillImg = {};
+async function preload() {
+  await Promise.all(Object.entries(A.stills).concat([['logo', 'logo.png'], ['strip-harness', 'strip-harness.png'], ['strip-rag', 'strip-rag.png'], ['strip-crew', 'strip-crew.png']]).map(async ([k, src]) => { const im = new Image(); im.src = src; await im.decode(); stillImg[k] = im; }));
+}
+/** The clip frame showing at time ct (seconds into the clip). */
+function frameAt(name, ct) {
+  const fr = A.clips[name].frames;
+  let lo = 0, hi = fr.length - 1;
+  ct = clamp(ct, 0, fr[hi][0]);
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fr[m][0] <= ct) lo = m; else hi = m - 1; }
+  return fr[lo][1];
+}
+const pending = [];
+function setSrc(img, src) { if (img.getAttribute('src') !== src) { img.setAttribute('src', src); pending.push(img.decode().catch(() => {})); } }
+
+/** An app window: chrome + a screenshot (still or clip) placed by a camera. */
+function makeWindow(w, h) {
+  const el = $(`<div class="win" style="width:${w}px;height:${h}px"><div class="chrome"><i></i><i></i><i></i><div class="url"><span>sketch-ai.app</span></div></div><div class="shot"><img/></div></div>`);
+  el.img = el.querySelector('.shot img');
+  return el;
+}
+/** cam: {src, sw, sh (source size), x, y (source px at window's top-left), scale} */
+function placeShot(win, src, srcW, x, y, scale) {
+  setSrc(win.img, src);
+  win.img.style.width = `${srcW}px`;
+  win.img.style.transform = `translate(${-x * scale}px, ${-y * scale}px) scale(${scale})`;
+}
+function winTransform(el, { x, y, s = 1, rx = 0, ry = 0, rz = 0, o = 1 }) {
+  el.style.left = `${x}px`; el.style.top = `${y}px`;
+  el.style.transform = `perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+  el.style.opacity = o;
+}
+
+// ---------------------------------------------------------------- scenes
+// each: [start, end, build(), draw(t local, k progress)]; build makes its DOM once
+const SCENES = [];
+const scene = (start, end, build, draw) => SCENES.push({ start, end, build, draw, el: null });
+
+// 1 · intro ------------------------------------------------------- 0 → 4.2
+scene(0, 4.2, () => $(`<div class="layer">
+    <div class="center kicker" style="top:300px" id="k1"></div>
+    <div class="center brandrow" style="top:390px" id="b1"><img src="logo.png"/><span class="serif brandname">Sketch-AI</span></div>
+    <div class="center tag" style="top:600px" id="t1">Design AI systems from <b>real parts</b>. Run them <b>live</b>.</div>
+  </div>`), (t, el) => {
+  bg.style.background = 'var(--night)';
+  const word = 'INTRODUCING', n = Math.floor(clamp((t - 0.25) / 0.7) * word.length);
+  el.querySelector('#k1').textContent = word.slice(0, n);
+  el.querySelector('#k1').style.opacity = 1 - prog(t, 3.6, 4.1);
+  const b = el.querySelector('#b1'), kb = eback(prog(t, 1.15, 1.85));
+  b.style.opacity = prog(t, 1.15, 1.5) * (1 - prog(t, 3.6, 4.1));
+  b.style.transform = `scale(${0.7 + 0.3 * kb})`;
+  b.querySelector('img').style.transform = `rotate(${(1 - kb) * -40}deg)`;
+  const tg = el.querySelector('#t1'), kt = eo(prog(t, 2.1, 2.8));
+  tg.style.opacity = kt * (1 - prog(t, 3.6, 4.1)); tg.style.transform = `translateY(${(1 - kt) * 24}px)`;
+  dither(t, (x, y) => Math.max(band(lerp(0, 0.34, eo(prog(t, 0.2, 2.2))))(x, y), wipe(prog(t, 3.55, 4.2))(x, y)), CORAL);
+});
+
+// 2 · the wall of real screens ----------------------------------- 4.2 → 8.6
+const WALL = ['wide-harness', 'page-templates', 'page-lab', 'report', 'page-learn', 'page-library', 'wide-rag', 'page-stage', 'page-lab-1', 'page-editor', 'wide-crew', 'page-lab-2', 'page-templates', 'report', 'page-lab-3', 'page-learn', 'page-library', 'wide-harness', 'page-stage', 'page-lab', 'wide-rag', 'page-editor', 'page-lab-1', 'report', 'wide-crew'];
+scene(4.2, 8.6, () => {
+  const el = $(`<div class="layer"><div id="wall"></div>
+    <div id="scrim2" style="position:absolute;inset:0;background:radial-gradient(ellipse 900px 420px at 50% 50%, rgba(19,17,15,.82), rgba(19,17,15,.35) 60%, transparent 80%)"></div>
+    <div class="center serif" id="h2" style="top:380px;font-size:150px"></div></div>`);
+  const wall = el.querySelector('#wall');
+  for (const k of WALL) wall.appendChild($(`<div style="background-image:url(${A.stills[k]})"></div>`));
+  el.querySelector('#h2').innerHTML = words('Sketch it.<br/><span class="hl">Run it live.</span>');
+  return el;
+}, (t, el) => {
+  bg.style.background = 'var(--night)';
+  const k = t / 4.4;
+  el.querySelector('#wall').style.transform = `perspective(2400px) rotateX(${lerp(52, 44, k)}deg) rotateZ(${lerp(-24, -18, k)}deg) translate3d(${lerp(-180, 260, eio(k))}px, ${lerp(200, -260, eio(k))}px, ${lerp(-200, 0, k)}px)`;
+  el.querySelector('#wall').style.opacity = eo(prog(t, 0, 0.6)) * 0.95;
+  riseWords(el.querySelector('#h2'), prog(t, 0.7, 2.1), 0.18);
+  el.querySelector('#scrim2').style.opacity = eo(prog(t, 0.5, 1.4));
+  el.querySelector('#h2').style.textShadow = '0 10px 60px rgba(0,0,0,.6)';
+  dither(t, (x, y) => Math.max(1 - wipe(prog(t, 0, 0.55))(x, 1 - y), wipe(prog(t, 3.8, 4.4))(x, y)), CORAL);
+});
+
+// 3 · 232 real parts (on sand) ------------------------------------ 8.6 → 11.4
+scene(8.6, 11.4, () => $(`<div class="layer">
+    <div class="center serif" id="n3" style="top:330px;font-size:250px;color:var(--ink)"><span id="num">0</span> <span style="color:#c9c1b5">real parts.</span></div>
+    <div class="center mono" id="s3" style="top:640px;font-size:24px;letter-spacing:.2em;color:#6b645c">ACROSS 11 LAYERS · FROM PROMPTS TO GPUS</div></div>`), (t, el) => {
+  bg.style.background = 'var(--sand)';
+  el.querySelector('#num').textContent = Math.round(232 * eo(prog(t, 0.15, 1.5)));
+  const kn = eo(prog(t, 0.05, 0.6));
+  el.querySelector('#n3').style.opacity = kn; el.querySelector('#n3').style.transform = `scale(${0.94 + 0.06 * kn})`;
+  el.querySelector('#s3').style.opacity = eo(prog(t, 1.1, 1.7));
+  dither(t, (x, y) => Math.max(0.04 * (1 - prog(t, 0.6, 2)), (1 - prog(t, 0, 0.5)) * (hash(x * 192 | 0, y * 108 | 0) < 0.9 ? 1 : 0), wipe(prog(t, 2.3, 2.8))(x, y)), t < 1 ? CORAL : NIGHT);
+});
+
+// 4 · three statements -------------------------------------------- 11.4 → 15.3
+const STATEMENTS = [
+  ['01 / 03', '<span class="hl">Live</span> traffic.', 'var(--sand)', 'var(--ink)'],
+  ['02 / 03', 'Every number<br/>has a <span class="hl">source.</span>', 'var(--night)', '#fff'],
+  ['03 / 03', 'See <span class="hl">exactly</span><br/>where it breaks.', 'var(--sand)', 'var(--ink)'],
+];
+scene(11.4, 15.3, () => {
+  const el = $(`<div class="layer"><div class="mono" id="c4" style="position:absolute;left:70px;top:60px;font-size:20px;letter-spacing:.2em"></div><div class="serif" id="h4" style="position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:170px"></div></div>`);
+  return el;
+}, (t, el) => {
+  const i = Math.min(2, Math.floor(t / 1.3)), lt = t - i * 1.3;
+  const [c, html, b, ink] = STATEMENTS[i];
+  bg.style.background = b;
+  const h = el.querySelector('#h4');
+  if (h.dataset.i !== String(i)) { h.innerHTML = `<div>${words(html)}</div>`; h.dataset.i = i; }
+  h.style.color = ink; el.querySelector('#c4').textContent = c; el.querySelector('#c4').style.color = ink;
+  riseWords(h, prog(lt, 0, 0.55), 0.14, 40);
+  dither(t, (x, y) => (lt < 0.18 ? wipe(1 - lt / 0.18)(x, y) : 0), b === 'var(--sand)' ? CORAL : WHITE);
+});
+
+// 5 · the three big designs, live ---------------------------------- 15.3 → 32.1 (3 × 5.6)
+const DESIGNS = [
+  ['design-harness', 'strip-harness', 'A coding-agent<br/><span class="hl">harness.</span>', ['<b>20</b> parts', 'sandboxed tools', 'verify gates', '<b>100%</b> accurate']],
+  ['design-rag', 'strip-rag', 'Production RAG,<br/><span class="hl">end to end.</span>', ['<b>16</b> parts', 'hybrid retrieval', 'model router', '<b>$62</b>/hour']],
+  ['design-crew', 'strip-crew', 'A multi-agent<br/><span class="hl">research crew.</span>', ['<b>17</b> parts', 'planner + specialists', 'shared memory', '<b>0%</b> failing']],
+];
+scene(15.3, 32.1, () => {
+  const el = $(`<div class="layer">
+    <div class="serif caption" id="cap5" style="left:90px;top:120px;font-size:104px"></div>
+    <div class="counter mono" id="cnt5" style="right:90px;top:150px"></div>
+    <div class="stats" id="stats5" style="left:90px;top:330px;flex-direction:column;align-items:flex-start"></div></div>`);
+  el.win = makeWindow(1240, 700); el.appendChild(el.win);
+  return el;
+}, (t, el) => {
+  bg.style.background = 'var(--night)';
+  const i = Math.min(2, Math.floor(t / 5.6)), lt = t - i * 5.6;
+  const [clipName, strip, cap, stats] = DESIGNS[i];
+  const capEl = el.querySelector('#cap5');
+  if (capEl.dataset.i !== String(i)) {
+    capEl.innerHTML = words(cap); capEl.dataset.i = i;
+    el.querySelector('#stats5').innerHTML = stats.map((s) => `<span>${s}</span>`).join('');
+    el.querySelector('#cnt5').textContent = `DESIGN 0${i + 1} / 03`;
+  }
+  riseWords(capEl, prog(lt, 0.15, 0.9), 0.12, 50);
+  capEl.style.opacity = 1 - prog(lt, 5.1, 5.5);
+  el.querySelectorAll('#stats5 span').forEach((s, j) => { const k = eo(prog(lt, 0.9 + j * 0.12, 1.4 + j * 0.12)); s.style.opacity = k * (1 - prog(lt, 5.1, 5.5)); s.style.transform = `translateY(${(1 - k) * 18}px)`; });
+  // the window: swings in, settles, slow push; the clip plays its camera move
+  const kin = eo(prog(lt, 0, 0.9)), kout = eio(prog(lt, 5.15, 5.6));
+  winTransform(el.win, { x: 600 + (1 - kin) * 160 - kout * 260, y: 300 + (1 - kin) * 60, s: 1, rx: (1 - kin) * 14, ry: (1 - kin) * -22 + kout * 18, o: kin * (1 - kout) });
+  const ct = 0.3 + lt * 1.3; // the clip's pan, a little faster than real time
+  // first the whole app (live numbers up top), then push in to the parts in the middle of the canvas
+  const z = eio(prog(lt, 1.0, 3.4));
+  const scale = lerp(1240 / 1920, 1.22, z);
+  placeShot(el.win, frameAt(clipName, ct), 1920, lerp(0, 330, z), lerp(0, 395, z), scale);
+  const k = prog(lt, 5.2, 5.6);
+  dither(t, (x, y) => Math.max(band(0.1, 0.14)(x, y) * 0.9, wipe(k)(x, y)), CORAL);
+});
+
+// 6 · where it breaks ---------------------------------------------- 32.1 → 37.6
+scene(32.1, 37.6, () => {
+  const el = $(`<div class="layer"><div class="serif caption" id="cap6" style="left:0;right:0;text-align:center;top:70px;font-size:110px"></div>
+    <div class="counter mono" id="c6" style="left:0;right:0;text-align:center;bottom:64px">PUSH THE LOAD · WATCH THE BOTTLENECK APPEAR</div></div>`);
+  el.querySelector('#cap6').innerHTML = words('Watch exactly <span class="hl">where it breaks.</span>');
+  el.win = makeWindow(1560, 740); el.appendChild(el.win);
+  return el;
+}, (t, el) => {
+  bg.style.background = 'var(--night)';
+  riseWords(el.querySelector('#cap6'), prog(t, 0.2, 1.1), 0.1, 50);
+  const kin = eo(prog(t, 0, 0.8)), kout = eio(prog(t, 5.0, 5.5));
+  winTransform(el.win, { x: 180, y: 250 + (1 - kin) * 120, s: 1 + t * 0.008, rx: (1 - kin) * 18, o: kin * (1 - kout) });
+  el.querySelector('#c6').style.opacity = eo(prog(t, 1.2, 1.8)) * (1 - kout);
+  // zoom from the whole row into the overloaded model as load climbs
+  const z = eio(prog(t, 1.2, 4.6));
+  const scale = lerp(1560 / 1920, 1.15, z);
+  placeShot(el.win, frameAt('breaks', 0.6 + t * 1.15), 1920, lerp(0, 600, z), lerp(150, 330, z), scale);
+  dither(t, (x, y) => Math.max(1 - wipe(prog(t, 0, 0.5))(x, 1 - y), wipe(prog(t, 5.0, 5.5))(x, y)), CORAL);
+});
+
+// 7 · every page ---------------------------------------------------- 37.6 → 47.6
+const PAGES = [
+  ['page-templates', 'Templates', '◧'], ['page-learn', 'Learn: the path', '◎'], ['page-stage', 'Learn: a stage', '◉'], ['page-lab', 'Model Lab: atlas', '⌬'],
+  ['page-lab-1', 'Model Lab: design & run', '⚙'], ['page-library', 'Parts library', '▦'], ['page-editor', 'Template editor', '✎'], ['report', 'Full report', '▤'],
+];
+scene(37.6, 47.6, () => {
+  const el = $(`<div class="layer"><div class="serif caption" id="cap7" style="left:90px;top:90px;font-size:96px"></div><div class="counter mono" id="c7" style="right:90px;top:124px"></div></div>`);
+  el.querySelector('#cap7').innerHTML = words('Every page, <span class="hl">built in.</span>');
+  el.wins = PAGES.map(() => { const w = makeWindow(1280, 720); el.appendChild(w); return w; });
+  el.pills = PAGES.map(([, label, icon]) => { const p = $(`<div class="pill"><span class="dot">${icon}</span>${label}</div>`); el.appendChild(p); return p; });
+  return el;
+}, (t, el) => {
+  bg.style.background = 'var(--night)';
+  riseWords(el.querySelector('#cap7'), prog(t, 0.1, 0.9), 0.15, 40);
+  el.querySelector('#cap7').style.opacity = 1 - prog(t, 9.5, 10);
+  const per = 1.2, cur = clamp(Math.floor(t / per), 0, PAGES.length - 1);
+  el.querySelector('#c7').textContent = `PAGE 0${cur + 1} / 0${PAGES.length}`;
+  PAGES.forEach(([still], i) => {
+    const w = el.wins[i], p = el.pills[i];
+    const lt = t - i * per;                          // this page's own time
+    const kin = eo(prog(lt, 0, 0.5)), kout = eio(prog(lt, per - 0.12, per + 0.28));
+    const visible = lt > 0 && lt < per + 0.3;
+    w.style.display = p.style.display = visible ? '' : 'none';
+    if (!visible) return;
+    winTransform(w, { x: 320 + (1 - kin) * 900 - kout * 1100, y: 250 + (1 - kin) * 40, s: 0.94 + 0.06 * kin - 0.08 * kout, ry: (1 - kin) * -28 + kout * 24, rz: (1 - kin) * 2, o: Math.min(kin * 1.4, 1) * (1 - kout * 0.9) });
+    w.style.zIndex = 10 + i;
+    // a slow scroll down the page
+    placeShot(w, A.stills[still], 3840, 0, lerp(0, 160, eio(prog(lt, 0, per + 0.3))) * 2, 1280 / 2900);
+    p.style.left = `${360 + (1 - kin) * 900 - kout * 1100}px`; p.style.top = '930px'; p.style.zIndex = 30 + i;
+    p.style.opacity = kin * (1 - kout); p.style.transform = `translateY(${(1 - eback(clamp(prog(lt, 0.1, 0.6)))) * 30}px)`;
+  });
+  dither(t, (x, y) => Math.max(band(0.12, 0.16)(x, y), wipe(prog(t, 9.5, 10))(x, y)), CORAL);
+});
+
+// 8 · find any part, share with a link ------------------------------ 47.6 → 52.8
+scene(47.6, 52.8, () => {
+  const el = $(`<div class="layer"><div class="serif caption" id="cap8" style="left:90px;top:100px;font-size:100px"></div></div>`);
+  el.win = makeWindow(1400, 720); el.appendChild(el.win);
+  return el;
+}, (t, el) => {
+  bg.style.background = 'var(--night)';
+  const second = t >= 2.7, lt = second ? t - 2.7 : t;
+  const cap = el.querySelector('#cap8');
+  const html = second ? 'Share it with <span class="hl">one link.</span>' : 'Find any part in <span class="hl">a keystroke.</span>';
+  if (cap.dataset.s !== String(second)) { cap.innerHTML = words(html); cap.dataset.s = second; }
+  riseWords(cap, prog(lt, 0.05, 0.7), 0.1, 40);
+  const kin = eo(prog(lt, 0, 0.5));
+  winTransform(el.win, { x: 430 + (1 - kin) * 120, y: 280, s: 1, ry: (1 - kin) * -16, o: kin * (1 - prog(t, 4.8, 5.2)) });
+  if (!second) placeShot(el.win, frameAt('search', 0.9 + lt * 1.7), 1920, 1080 - 1400 * 0.5 - 60, 40, 1.0);   // the search panel, centre right
+  else placeShot(el.win, frameAt('share', 1.0 + lt * 1.2), 1920, 0, 150, 1.2);                            // the share menu, top left
+  dither(t, (x, y) => Math.max(lt < 0.2 ? wipe(1 - lt / 0.2)(x, y) : 0, wipe(prog(t, 4.75, 5.2))(x, y)), CORAL);
+});
+
+// 9 · coming soon ---------------------------------------------------- 52.8 → 58.5
+scene(52.8, 58.5, () => $(`<div class="layer">
+    <div class="center brandrow" style="top:250px" id="b9"><img src="logo.png" style="width:110px;height:110px"/><span class="serif brandname" style="font-size:96px">Sketch-AI</span></div>
+    <div class="center mono" id="t9" style="top:420px;font-size:22px;letter-spacing:.32em;color:#d9d2c8">DESIGN · SIMULATE · SHIP</div>
+    <div class="center serif" id="h9" style="top:520px;font-size:200px"></div></div>`), (t, el) => {
+  bg.style.background = 'var(--night)';
+  const h = el.querySelector('#h9');
+  if (!h.dataset.ok) { h.innerHTML = words('Coming <span class="hl">soon.</span>'); h.dataset.ok = 1; }
+  const kb = eback(prog(t, 0.3, 1.0));
+  const b = el.querySelector('#b9'); b.style.opacity = prog(t, 0.3, 0.6); b.style.transform = `scale(${0.8 + 0.2 * kb})`;
+  el.querySelector('#t9').style.opacity = eo(prog(t, 0.9, 1.5));
+  riseWords(h, prog(t, 1.5, 2.6), 0.25, 70);
+  const fade = prog(t, 5.0, 5.7);
+  el.style.opacity = 1 - fade;
+  dither(t, (x, y) => (1 - wipe(prog(t, 0, 0.6))(x, 1 - y)) + band(lerp(0, 0.26, eo(prog(t, 1.4, 3.2))), 0.2)(x, y) * (1 - fade), CORAL);
+});
+
+const DURATION = SCENES.at(-1).end;
+
+// ---------------------------------------------------------------- render one frame
+async function render(t) {
+  pending.length = 0;
+  for (const s of SCENES) {
+    const on = t >= s.start && t < s.end;
+    if (on && !s.el) { s.el = s.build(); stage.appendChild(s.el); }
+    if (s.el) s.el.style.display = on ? '' : 'none';
+    if (on) s.draw(t - s.start, s.el);
+  }
+  grain(t);
+  await Promise.all(pending);
+}
+window.FILM = { preload, render, DURATION, FPS };
+</script>
+</body>
+</html>
