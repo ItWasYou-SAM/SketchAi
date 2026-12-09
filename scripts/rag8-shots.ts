@@ -1,4 +1,4 @@
-// One screenshot per RAG architecture starter (RAG 1/8 … 8/8), sized for X (16:9): media/rag8/*.png
+// One screenshot per RAG architecture starter (Naive … Agentic RAG), sized for X (16:9): media/rag8/*.png
 // Needs the dev server.   AISD_URL=http://localhost:3000 node_modules/.bin/tsx scripts/rag8-shots.ts
 // 8K (7680×4320): RES=8k node_modules/.bin/tsx scripts/rag8-shots.ts → media/rag8/8k/*.png
 import { mkdirSync } from 'node:fs';

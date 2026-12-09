@@ -25,7 +25,7 @@ const note = (text: string) => [{ x: 0, y: 130, text }];
 export const RAG_ARCHITECTURES: Template[] = [
   {
     id: 'rag8-naive',
-    name: 'RAG 1/8 · Naive RAG',
+    name: 'Naive RAG',
     blurb: 'Embed the question, take the top-5 chunks from a vector store, paste them into the prompt.',
     theme: 'RAG',
     level: 'Intro',
@@ -42,12 +42,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'The baseline', body: 'One embedding call and one ANN lookup: retrieval adds only tens of milliseconds. Check accuracy and the "retrieval MISS" count on the retriever.', watch: ['accuracy', 'p99', 'spend'], action: { label: 'Inspect the retriever', select: 'ret' } },
       { title: 'Exact terms break it', body: 'Switch the documents to technical (error codes, SKUs, API names). Embeddings blur exact identifiers, so misses jump.', watch: ['accuracy'], action: { label: 'Docs → technical', patch: { node: 'docs', params: { docType: 'technical' } } } },
-      { title: 'Next: Hybrid RAG', body: 'Keyword search catches exact identifiers that vectors miss. Load "RAG 2/8 · Hybrid RAG" to see it fixed.', action: { label: 'Docs → mixed', patch: { node: 'docs', params: { docType: 'mixed' } } } },
+      { title: 'Next: Hybrid RAG', body: 'Keyword search catches exact identifiers that vectors miss. Load "Hybrid RAG" to see it fixed.', action: { label: 'Docs → mixed', patch: { node: 'docs', params: { docType: 'mixed' } } } },
     ],
   },
   {
     id: 'rag8-hybrid',
-    name: 'RAG 2/8 · Hybrid RAG',
+    name: 'Hybrid RAG',
     blurb: 'Keyword (BM25) and vector search run in parallel and are fused with reciprocal rank fusion.',
     theme: 'RAG',
     level: 'Intro',
@@ -64,12 +64,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'Both searches at once', body: 'BM25 and vector search run side by side and their rankings are fused. Note the retriever latency: it is the slower of the two, not the sum.', watch: ['accuracy', 'p99'], action: { label: 'Inspect the retriever', select: 'ret' } },
       { title: 'Turn keyword search off', body: 'Dense-only on technical docs: identifiers stop matching and accuracy drops.', watch: ['accuracy'], action: { label: 'Hybrid off', patch: { node: 'ret', params: { hybrid: false } } } },
-      { title: 'Back on', body: 'Hybrid is the cheapest accuracy win in RAG. Next, "RAG 3/8 · Reranked RAG" makes the top of the list better.', action: { label: 'Hybrid on', patch: { node: 'ret', params: { hybrid: true } } } },
+      { title: 'Back on', body: 'Hybrid is the cheapest accuracy win in RAG. Next, "Reranked RAG" makes the top of the list better.', action: { label: 'Hybrid on', patch: { node: 'ret', params: { hybrid: true } } } },
     ],
   },
   {
     id: 'rag8-reranked',
-    name: 'RAG 3/8 · Reranked RAG',
+    name: 'Reranked RAG',
     blurb: 'Retrieve a wide candidate set (top-50), then a cross-encoder re-scores and keeps the best 5.',
     theme: 'RAG',
     level: 'Intermediate',
@@ -87,12 +87,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'Wide then narrow', body: 'The reranker adds ~150 ms but the prompt carries 5 chunks, not 50. Check "kept relevant" vs "relevant chunk dropped" on the reranker.', watch: ['accuracy', 'p99', 'spend'], action: { label: 'Inspect the reranker', select: 'rr' } },
       { title: 'A narrow search cannot be rescued', body: 'Cut retrieval to top-6. The reranker can only reorder what search returned, so misses come back.', watch: ['accuracy'], action: { label: 'Top-K → 6', patch: { node: 'ret', params: { topK: 6 } } } },
-      { title: 'Restore', body: 'Back to top-50. Next, "RAG 4/8 · Multi-Query RAG" attacks the question itself.', action: { label: 'Top-K → 50', patch: { node: 'ret', params: { topK: 50 } } } },
+      { title: 'Restore', body: 'Back to top-50. Next, "Multi-Query RAG" attacks the question itself.', action: { label: 'Top-K → 50', patch: { node: 'ret', params: { topK: 50 } } } },
     ],
   },
   {
     id: 'rag8-multiquery',
-    name: 'RAG 4/8 · Multi-Query RAG',
+    name: 'Multi-Query RAG',
     blurb: 'A small model rewrites one question into several phrasings; all are searched and the results merged.',
     theme: 'RAG',
     level: 'Intermediate',
@@ -111,12 +111,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'Three ways to ask', body: 'Different phrasings match different documents. Watch accuracy, then the rewriter’s added latency on p99.', watch: ['accuracy', 'p99', 'spend'], action: { label: 'Inspect the rewriter', select: 'mq' } },
       { title: 'One rewrite only', body: 'Switch to a single standalone rewrite: still fixes follow-ups, but less recall on unusual phrasings.', watch: ['accuracy', 'p99'], action: { label: 'Mode → rewrite', patch: { node: 'mq', params: { mode: 'rewrite' } } } },
-      { title: 'Or a hypothetical answer', body: 'HyDE embeds a made-up answer instead of the question — it looks more like the documents. Then compare with "RAG 5/8 · Hierarchical RAG".', watch: ['accuracy', 'p99'], action: { label: 'Mode → HyDE', patch: { node: 'mq', params: { mode: 'hyde' } } } },
+      { title: 'Or a hypothetical answer', body: 'HyDE embeds a made-up answer instead of the question — it looks more like the documents. Then compare with "Hierarchical RAG".', watch: ['accuracy', 'p99'], action: { label: 'Mode → HyDE', patch: { node: 'mq', params: { mode: 'hyde' } } } },
     ],
   },
   {
     id: 'rag8-hierarchical',
-    name: 'RAG 5/8 · Hierarchical RAG',
+    name: 'Hierarchical RAG',
     blurb: 'Search section summaries first, then only the chunks inside the best sections.',
     theme: 'RAG',
     level: 'Intermediate',
@@ -134,12 +134,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'Two searches, better aim', body: 'The retriever now searches twice (sections, then chunks), so it is a little slower. Broad questions do better because whole sections were summarised.', watch: ['accuracy', 'p99'], action: { label: 'Inspect the retriever', select: 'ret' } },
       { title: 'Flatten it', body: 'Switch to flat recursive chunks of the same size: the index loses its structure and small chunks lose their context.', watch: ['accuracy', 'p99'], action: { label: 'Chunking → recursive', patch: { node: 'ret', params: { chunking: 'recursive' } } } },
-      { title: 'Restore', body: 'Hierarchy helps with long, structured documents. When answers depend on facts spread across many documents, see "RAG 6/8 · Graph RAG".', action: { label: 'Chunking → hierarchical', patch: { node: 'ret', params: { chunking: 'hierarchical' } } } },
+      { title: 'Restore', body: 'Hierarchy helps with long, structured documents. When answers depend on facts spread across many documents, see "Graph RAG".', action: { label: 'Chunking → hierarchical', patch: { node: 'ret', params: { chunking: 'hierarchical' } } } },
     ],
   },
   {
     id: 'rag8-graph',
-    name: 'RAG 6/8 · Graph RAG',
+    name: 'Graph RAG',
     blurb: 'Entities and relationships in a knowledge graph; multi-hop walks plus community summaries for global questions.',
     theme: 'RAG',
     level: 'Advanced',
@@ -165,7 +165,7 @@ export const RAG_ARCHITECTURES: Template[] = [
   },
   {
     id: 'rag8-corrective',
-    name: 'RAG 7/8 · Corrective RAG',
+    name: 'Corrective RAG',
     blurb: 'A grader scores what was retrieved; weak results trigger a rewrite and a web search before answering.',
     theme: 'RAG',
     level: 'Advanced',
@@ -184,12 +184,12 @@ export const RAG_ARCHITECTURES: Template[] = [
     tour: [
       { title: 'Grade before you answer', body: 'The grader adds ~300 ms to every question but recovers about half of the misses. Fresh questions go to the web.', watch: ['accuracy', 'p99', 'spend'], action: { label: 'Inspect CRAG', select: 'crag' } },
       { title: 'Search the web every time', body: 'Calling the web on every query costs ~$10 per 1,000 searches and a second of latency — for questions the corpus already answers.', watch: ['spend', 'p99'], action: { label: 'Web → always', patch: { node: 'web', params: { only: 'always' } } } },
-      { title: 'Only when needed', body: 'Corrective RAG’s point is conditional fallback. Next: "RAG 8/8 · Agentic RAG" lets the model drive the whole search.', action: { label: 'Web → fresh only', patch: { node: 'web', params: { only: 'fresh' } } } },
+      { title: 'Only when needed', body: 'Corrective RAG’s point is conditional fallback. Next: "Agentic RAG" lets the model drive the whole search.', action: { label: 'Web → fresh only', patch: { node: 'web', params: { only: 'fresh' } } } },
     ],
   },
   {
     id: 'rag8-agentic',
-    name: 'RAG 8/8 · Agentic RAG',
+    name: 'Agentic RAG',
     blurb: 'The model plans its searches, picks sources (docs or web), reads, and searches again until it has enough.',
     theme: 'RAG',
     level: 'Advanced',
