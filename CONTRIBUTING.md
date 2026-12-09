@@ -99,6 +99,10 @@ Inside `process`, use the helpers in `src/engine/util.ts`:
 - `bump(ctx, node.id, 'label')` counts an event; counters show in the Inspector and the report.
 - `num`, `str` and `bool` read settings safely.
 
+Most catalog parts don't need a hand-written `ComponentDef`. In `src/engine/components/layers.ts`, the `part({...})` helper builds one from a declared effect (`fx`: added latency, cost, tokens, error multipliers, step reliability, retries…) plus an optional `custom` function and `params`. Parts with `sidecar: true` sit beside the system and count toward Production Readiness through `ready` keys instead of changing requests.
+
+If your part starts a **new family**, add it to `FAMILIES` in `registry.ts` (name and one-line blurb) and give it an icon in `BY_FAMILY` in `src/ui/icons.tsx`, so the parts panel can group and draw it.
+
 If the part calls an outside service (an API, a database, a search index), consider giving it fault injection with `serviceFaultParams()`, `serviceFault()` and `serviceSlowdown()` from `src/engine/faults.ts`, so learners can watch it fail.
 
 Before you finish, check that the new part:
@@ -108,6 +112,12 @@ Before you finish, check that the new part:
 - [ ] has realistic `failureModes`,
 - [ ] behaves sensibly at its extremes (0, the minimum and maximum of every setting),
 - [ ] doesn't change the results of designs that don't use it (see the next section).
+
+## Add a starter or reference design
+
+**Starters** are the runnable designs in the Templates gallery. Each is a `Template` in `src/engine/templates.ts` (a series can live in its own file, as `src/engine/ragArchitectures.ts` does): nodes, wires, an optional canvas note, a `theme`, a `level`, a one-line `lesson` and a short `tour`. A good tour step changes one setting and says what to watch. `scripts/smoke.ts` runs every starter, so check its output still looks sensible.
+
+**Reference designs** too large for a starter are built by a script that writes an `.aisd` file and a share link (see `scripts/harness-design.ts` and `scripts/t3code-design.ts`). Base them on public material, say where it came from, and label estimated effects as estimates. Generated files under `media/` are not committed; the script recreates them.
 
 ## Keep the simulation honest and repeatable
 
