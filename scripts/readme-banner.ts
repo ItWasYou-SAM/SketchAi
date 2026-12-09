@@ -40,7 +40,6 @@ const errs: string[] = [];
     const box = document.querySelector('.react-flow')!.getBoundingClientRect();
     const ns = rf.getNodes();
     const x0 = Math.min(...ns.map((n) => n.position.x)), y0 = Math.min(...ns.map((n) => n.position.y));
-    const x1 = Math.max(...ns.map((n) => n.position.x + (n.measured?.width ?? 248)));
     const y1 = Math.max(...ns.map((n) => n.position.y + (n.measured?.height ?? 150)));
     const area = { left: 24, top: 205 - box.top, height: 290 }; // page px → flow px
     const zoom = Math.min(0.9, area.height / (y1 - y0));
