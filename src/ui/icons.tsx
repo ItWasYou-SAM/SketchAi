@@ -1,6 +1,7 @@
 'use client';
 import { REGISTRY } from '../engine/registry';
 import {
+  GitBranch,
   AlignJustify,
   AppWindow,
   Asterisk,
@@ -140,7 +141,7 @@ const BY_FAMILY: Record<string, LucideIcon> = {
   sources: Library, parsing: FileText, cleaning: CheckCheck, governance: ShieldCheck, chunking: Scissors,
   embed: Binary, 'vector-db': Database, search: Search, graph: Network, filtering: ListChecks, post: ArrowUpDown, query: PenLine, assembly: Layers, rag: BookOpen, stores: Table,
   agent: Bot, tools: Plug, tooling: Plug, orchestration: Users2, memory: Brain, knowhow: ListChecks, oversight: Shield,
-  control: RotateCcw, context: ScrollText, state: Workflow, safety: Shield, verification: CheckCheck, sandbox: Box, infra: Box,
+  control: RotateCcw, context: ScrollText, state: Workflow, safety: Shield, verification: CheckCheck, sandbox: Box, infra: Box, 'control-plane': Workflow, workspace: GitBranch,
   input: ShieldCheck, output: ShieldAlert, tool: ShieldCheck, offline: CheckCheck, online: Users, monitoring: Gauge,
   api: Plug, edge: Shield, compliance: Globe, delivery: Rocket, reliability: RotateCcw, frontend: MessageSquare, distribution: Plug, business: Table,
   runtime: Ship, compute: Cpu, network: Globe, storage: Database, resilience: Copy, ops: Workflow,

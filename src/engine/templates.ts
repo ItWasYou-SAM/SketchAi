@@ -1,5 +1,6 @@
 import { REGISTRY } from './registry';
 import type { Params } from './types';
+import { RAG_ARCHITECTURES } from './ragArchitectures';
 
 export interface TemplateNode {
   id: string;
@@ -341,6 +342,7 @@ export const TEMPLATES: Template[] = [
       { title: 'Back to Haiku', body: 'For voice, speed is the feature.', action: { label: 'Model → Haiku 5.5', patch: { node: 'llm', params: { model: 'claude-haiku-5-5' } } } },
     ],
   },
+  ...RAG_ARCHITECTURES,
 ];
 
 export function materialize(t: Template) {
