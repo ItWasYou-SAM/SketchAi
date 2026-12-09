@@ -10,8 +10,10 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono-face', display: 'swap' });
 const hand = Kalam({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-hand', display: 'swap' });
 
-// Link previews need absolute image URLs: set NEXT_PUBLIC_SITE_URL to the production address (Vercel's is used when present)
-const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
+// Link previews need absolute image URLs on a domain that serves them. On Vercel they always point at the public
+// domain: Vercel's own production URL for the project can be a stale alias that 404s. NEXT_PUBLIC_SITE_URL overrides.
+const PUBLIC_SITE = 'https://sketch-ai-sys.vercel.app';
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL ? PUBLIC_SITE : 'http://localhost:3000');
 const TITLE = 'Sketch-AI — learn AI system design from scratch to production';
 const DESCRIPTION = 'Wire retrieval, context, RAG, harnesses and multi-model systems from real parts, run them against live traffic, and save what you build — with numbers grounded in docs, formulas and published benchmarks.';
 
