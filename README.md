@@ -22,16 +22,6 @@
 
 ---
 
-## 🎬 See it run
-
-<p align="center">
-  <img src="docs/preview.gif" alt="A production agent harness being built live in the Sketch-AI sandbox, with latency, cost and accuracy updating as parts are added" width="760" />
-</p>
-
-**[▶ Watch the 47-second film](media/deepseek-harness-cinematic.mp4)**: a DeepSeek agent goes from a single API call to a production-grade harness, built live in the app, with every number simulated.
-
----
-
 ## ✨ What it is
 
 Everyone builds with LLMs. Almost no one gets to watch what happens when **real traffic hits their design**: the retriever that quietly misses one question in five, the agent whose context balloons until it gets rate-limited, the cache that answers the *wrong* question, the sandbox that wasn't there when a prompt injection landed.
@@ -365,12 +355,3 @@ Sketch-AI is free software, licensed under the **[GNU Affero General Public Lice
 You can use, study, change and share it. If you change it and let others use it over a network, for example as a hosted website, you must offer them the source code of your version under the same license.
 
 Copyright © 2026 Sketch-AI contributors.
-
-### Acknowledgements
-
-The part search panel's layout is ported from the Search Modal in [VengeanceUI](https://github.com/Ashutoshx7/VengeanceUI) (MIT, © Ashutoshx7) and rebuilt in this project's own CSS.
-
-<div align="center">
-<br />
-<sub>Built with care, one simulated request at a time.</sub>
-</div>
