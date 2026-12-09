@@ -15,7 +15,10 @@ const CHUNKING: Record<string, { failMul: number; label: string }> = {
   recursive: { failMul: 1.0, label: 'Recursive (structure-aware)' },
   semantic: { failMul: 0.92, label: 'Semantic boundaries' },
   contextual: { failMul: 0.649, label: 'Contextual (Anthropic): chunk + LLM context' }, // 5.7% → 3.7%
+  hierarchical: { failMul: 0.85, label: 'Hierarchical: section summaries → chunks' }, // estimate (RAPTOR-style)
 };
+/** Hierarchical search narrows to the best sections first: a second search, and better odds on broad questions (estimate). */
+const HIER_GLOBAL_MUL = 0.75;
 
 export const retriever: ComponentDef = {
   type: 'retriever',
@@ -24,7 +27,7 @@ export const retriever: ComponentDef = {
   glyph: '⌕',
   blurb: 'Embeds the query and fetches top-K chunks from a vector index (HNSW / IVF / flat), optionally fused with BM25.',
   model:
-    'Retrieval failure (relevant chunk not in top-K) is anchored on Anthropic\'s Contextual Retrieval measurements: 5.7% at top-20 with standard chunks, 3.7% with contextual chunks, 2.9% adding BM25 hybrid. It scales with K as (20/K)^0.55, with chunk size (U-shaped around ~512 tokens), embedding quality and ANN recall (HNSW ef). Retrieved chunks are added to the prompt (cost + latency), and the model\'s chance of actually using the relevant chunk drops as more chunks are stuffed in (Lost in the Middle).',
+    'Retrieval failure (relevant chunk not in top-K) is anchored on Anthropic\'s Contextual Retrieval measurements: 5.7% at top-20 with standard chunks, 3.7% with contextual chunks, 2.9% adding BM25 hybrid. Hierarchical chunking searches section summaries first, then chunks inside the best sections: a second search (~1.5× search latency), ~15% fewer misses and some help on broad questions (estimates, RAPTOR-style). It scales with K as (20/K)^0.55, with chunk size (U-shaped around ~512 tokens), embedding quality and ANN recall (HNSW ef). Retrieved chunks are added to the prompt (cost + latency), and the model\'s chance of actually using the relevant chunk drops as more chunks are stuffed in (Lost in the Middle).',
   failureModes: [
     'Small K → relevant chunk missing → model guesses (hallucination)',
     'Large K → long prompts: cost, latency and lost-in-the-middle',
@@ -71,6 +74,8 @@ export const retriever: ComponentDef = {
     let ms = emb.ms * Math.max(0.5, ctx.rng.lognormal(1, 0.3)) + searchMs * Math.max(0.5, ctx.rng.lognormal(1, 0.3));
     const hybrid = bool(p, 'hybrid');
     if (hybrid) ms = Math.max(ms, 25 + ctx.rng.exp(8)) + 3; // BM25 in parallel + RRF fusion
+    const hier = str(p, 'chunking') === 'hierarchical';
+    if (hier) ms += searchMs * Math.max(0.5, ctx.rng.lognormal(1, 0.3)) + 4; // pick sections, then search chunks inside them
     spend(req, ctx, node, ms, (req.promptTokens * emb.usdPerMTok) / 1e6);
     serviceSlowdown(req, node, ctx, ms);
 
@@ -80,6 +85,7 @@ export const retriever: ComponentDef = {
     r.chunkFailMul = CHUNKING[str(p, 'chunking')]?.failMul ?? 1;
     r.embedded = true;
     r.embedFailMul = emb.failMul;
+    if (hier) r.kindMul = { ...r.kindMul, global: (r.kindMul?.global ?? 1) * HIER_GLOBAL_MUL };
     r.dense = { ms, annRecall, k: num(p, 'topK') };
     if (hybrid) {
       r.sparse = { ms: 25, k: num(p, 'topK') };
