@@ -29,7 +29,7 @@ const SECTIONS: Section[] = [
     color: 'amber',
     parts: [
       { id: 'orch', type: 'event-orchestrator', label: 'Orchestrator → EventSink' },
-      { id: 'outbox', type: 'outbox-worker', label: 'EffectWorker (outbox)' },
+      { id: 'outbox', type: 'outbox-worker', label: 'EffectWorker (outbox, spawn-id claims)', params: { claims: 'spawn-id' } },
       { id: 'proj', type: 'session-store', label: 'SQLite projections (state of threads)' },
     ],
   },

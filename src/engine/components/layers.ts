@@ -428,8 +428,28 @@ const HARNESS: ComponentDef[] = [
   part({
     type: 'outbox-worker', name: 'Outbox Effect Worker', layer: 'Harness', family: 'control-plane',
     blurb: 'Runs side effects (provider calls, checkpoints, git) after commit and feeds results back as commands.',
-    how: 'Transactional outbox: effects are only started once their intent is durable, and retried until they settle (+1 retry per failed step, ~3 ms dispatch). Every exit path must settle open tool calls and pending approvals.',
-    fails: ['At-least-once delivery: effects must be idempotent', 'An effect that never settles leaves a thread stuck "running"'],
+    how: 'Transactional outbox: effects are only started once their intent is durable, and retried until they settle (+1 retry per failed step, ~3 ms dispatch). Every exit path must settle open tool calls and pending approvals. Saving before running makes delivery at-least-once: if the server restarts after a spawn but before it records the spawn, replay starts the same command again — a second agent on the same worktree, a duplicate push. Spawn-id claims record the effect as pending with a spawn id, flip it to running once the process is up, and on restart skip claimed effects (re-attaching to a live spawn instead of starting another). Costs one extra write (~2 ms); the share of turns hit by a restart mid-spawn is an estimate.',
+    fails: ['At-least-once delivery: effects must be idempotent', 'Without spawn claims, a restart mid-spawn double-fires the command', 'An effect that never settles leaves a thread stuck "running"'],
+    params: [
+      sel('claims', 'Crash recovery for spawns', [['none', 'Replay everything (no claims)'], ['spawn-id', 'Claim by spawn id: pending → running, skip claimed']]),
+      { key: 'restartPct', label: 'Turns hit by a restart mid-spawn', kind: 'number', min: 0, max: 10, step: 0.1, unit: '%', prov: 'estimate' },
+    ],
+    defaults: { claims: 'none', restartPct: 1 },
+    sub: (p) => (p.claims === 'spawn-id' ? 'spawn-id claims' : 'no claims · replays can double-fire'),
+    custom: (req, node, ctx) => {
+      const claimed = str(node.params, 'claims') === 'spawn-id';
+      if (claimed) spend(req, ctx, node, lat(2, ctx), 0); // the pending → running write
+      if (!ctx.rng.chance(num(node.params, 'restartPct') / 100)) return;
+      if (claimed) {
+        spend(req, ctx, node, lat(40, ctx), 0); // re-attach to the live process
+        bump(ctx, node.id, 'replays skipped (claimed)');
+        return;
+      }
+      // the command runs twice: a second agent turn on the same worktree, conflicting writes
+      req.llmCalls += 1;
+      req.errMul *= 3;
+      bump(ctx, node.id, 'double-fired effects');
+    },
     fx: { ms: 3, retries: 1 },
     ready: ['durable', 'fallback'],
   }),
