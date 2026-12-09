@@ -1,1 +1,1 @@
-Sketch-AI: design AI systems from scratch while you learn — the full app running a 10-part production RAG design, with a close-up of its bottleneck
+Sketch-AI: design AI systems from real parts and watch where they break. Free and open source, no account, no API key. Beside it, the Sandbox running the Production RAG assistant at 40 requests per second.
