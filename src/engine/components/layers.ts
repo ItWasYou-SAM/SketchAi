@@ -408,6 +408,74 @@ const HARNESS: ComponentDef[] = [
   part({ type: 'self-correct', name: 'Feedback Loop & Error Recovery', layer: 'Harness', family: 'verification', blurb: 'Feed tool errors back so the agent adapts instead of repeating them.', how: 'Failed steps retried with the error in context (+1 retry).', fx: { retries: 1 } }),
   part({ type: 'filesystem', name: 'Workspace Filesystem', layer: 'Harness', family: 'infra', blurb: 'A persistent workspace the agent reads and writes.', how: 'Agents can keep artefacts between steps (step reliability ×1.01, estimate).', fx: { pStep: 1.01 } }),
   part({ type: 'transcripts', name: 'Transcripts & Session Logs', layer: 'Harness', family: 'infra', sidecar: true, blurb: 'Every agent run recorded step by step.', how: 'Debugging and audits.', ready: ['logging', 'audit'] }),
+
+  // ---- coding-agent control plane: one server drives many agent CLIs for many clients (T3 Code-style)
+  part({
+    type: 'event-orchestrator', name: 'Event-sourced Orchestrator', layer: 'Harness', family: 'control-plane',
+    blurb: 'Commands are serialized into events; events, projections and an outbox commit in one transaction.',
+    how: 'A pure decider turns each command into events (no I/O), then one SQLite/Postgres transaction stores events, projections, the command receipt and pending side effects (~4 ms). Clients render persisted projections, so a crash or reconnect loses nothing that was acknowledged (recovers 85% of interrupted sessions, estimate).',
+    fails: ['Ack means intent committed, not work finished — UIs that treat it as done show stale state', 'Old events must stay decodable across upgrades', 'A bounded replay window means projections cannot be rebuilt from zero'],
+    params: [sel('store', 'Store', [['sqlite', 'SQLite (single host)'], ['postgres', 'Postgres (shared)']])],
+    defaults: { store: 'sqlite' },
+    sub: (p) => `${p.store} · events → projections`,
+    custom: (req, node, ctx) => {
+      const pg = str(node.params, 'store') === 'postgres';
+      spend(req, ctx, node, lat(pg ? 9 : 4, ctx), 0);
+      if (req.contextLost && ctx.rng.chance(0.85)) req.contextLost = false;
+    },
+    ready: ['durable', 'audit'],
+  }),
+  part({
+    type: 'outbox-worker', name: 'Outbox Effect Worker', layer: 'Harness', family: 'control-plane',
+    blurb: 'Runs side effects (provider calls, checkpoints, git) after commit and feeds results back as commands.',
+    how: 'Transactional outbox: effects are only started once their intent is durable, and retried until they settle (+1 retry per failed step, ~3 ms dispatch). Every exit path must settle open tool calls and pending approvals.',
+    fails: ['At-least-once delivery: effects must be idempotent', 'An effect that never settles leaves a thread stuck "running"'],
+    fx: { ms: 3, retries: 1 },
+    ready: ['durable', 'fallback'],
+  }),
+  part({
+    type: 'provider-adapter', name: 'Provider Adapter Layer (ACP / native)', layer: 'Harness', family: 'control-plane',
+    blurb: 'One interface over many coding-agent CLIs (Claude Code, Codex, OpenCode, any ACP agent).',
+    how: 'Each provider declares capabilities (fork, rollback, steering, subagents) and orchestration reads capabilities, never provider names. Routing is per provider instance, so two signed-in accounts are two separate rate-limit pools. ~15 ms of protocol translation per turn (estimate).',
+    fails: ['Faking a capability a provider lacks (e.g. auto-answering approvals) breaks trust', 'Health probes that start MCP servers or logins have side effects'],
+    params: [{ key: 'instances', label: 'Signed-in provider accounts', kind: 'number', min: 1, max: 6, step: 1 }],
+    defaults: { instances: 2 },
+    sub: (p) => `${p.instances} provider instance${num(p, 'instances') === 1 ? '' : 's'}`,
+    custom: (req, node, ctx) => {
+      spend(req, ctx, node, lat(15, ctx), 0);
+      req.rateKeys *= Math.max(1, num(node.params, 'instances'));
+    },
+  }),
+  part({
+    type: 'git-worktree', name: 'Git Worktree per Thread', layer: 'Harness', family: 'workspace',
+    blurb: 'Every agent thread edits its own worktree and branch, so parallel threads never collide.',
+    how: '~150 ms to create or reuse a worktree. Parallel agents stop overwriting each other (step reliability ×1.02) and a hijacked agent can only damage its own branch (injection impact ×0.8). Estimates.',
+    fails: ['Disk grows with every live worktree', 'Branches drift from main while threads run'],
+    fx: { ms: 150, pStep: 1.02, riskMul: 0.8 },
+  }),
+  part({
+    type: 'git-checkpoint', name: 'Git Checkpoints (hidden refs)', layer: 'Harness', family: 'workspace',
+    blurb: 'Snapshot the workspace at every turn under hidden refs; roll back a bad turn without touching the branch.',
+    how: 'A snapshot per turn (~120 ms) gives a bad turn a clean retry (+1 retry). Revert is refused when the provider cannot also roll back its conversation, so files and context never disagree.',
+    fails: ['Rollback must cover both the files and the agent conversation', 'Large binary files make snapshots slow'],
+    fx: { ms: 120, retries: 1 },
+    ready: ['backups'],
+  }),
+  part({
+    type: 'terminal-pty', name: 'Server-owned Terminals (PTY)', layer: 'Harness', family: 'workspace',
+    blurb: 'Shells run on the machine that owns the workspace and stream to any client.',
+    how: 'Commands run next to the files, not on the phone or browser that asked; output streams over the socket (~30 ms per tool step, estimate).',
+    fails: ['Long-running processes outlive the thread unless they are reaped'],
+    fx: { toolMs: 30 },
+  }),
+  part({
+    type: 'git-pr', name: 'Git & PR Automation', layer: 'Harness', family: 'workspace',
+    blurb: 'Review the diff, then commit, push and open a pull request with a generated title and body.',
+    how: 'A small model writes the PR title and body (~2.5 s, ~$0.0008) and the push runs through the forge API. Draft, stacked and amended PRs keep each thread reviewable.',
+    fails: ['Generated PR text can misdescribe the change — the diff stays the source of truth'],
+    fx: { ms: 2500, usd: 0.0008 },
+    ready: ['ci-cd'],
+  }),
 ];
 
 // =====================================================================================================
@@ -498,6 +566,17 @@ const INFRA: ComponentDef[] = [
   part({ type: 'gpu-scheduler', name: 'GPU Scheduling (cluster)', layer: 'Infra', family: 'compute', sidecar: true, blurb: 'Share GPUs across models and jobs (Kubernetes device plugins, Slurm, Run:ai).', how: 'Higher utilisation of expensive accelerators.', ready: ['autoscaling'] }),
   part({ type: 'spot', name: 'Spot / Preemptible Instances', layer: 'Infra', family: 'compute', blurb: 'Run on discounted capacity that can be reclaimed.', how: '~60–70% cheaper GPUs (estimate) but occasional preemptions fail in-flight requests (~0.5%).', fx: { errRate: 0.005 } }),
   part({ type: 'vpc', name: 'VPC & Private Networking', layer: 'Infra', family: 'network', sidecar: true, blurb: 'Private links to providers and data stores.', how: 'No traffic over the public internet.', ready: ['network'] }),
+  part({
+    type: 'remote-access', name: 'Remote Access & Pairing', layer: 'Infra', family: 'network',
+    blurb: 'Reach the machine that owns the workspace from a laptop or phone: LAN, Tailscale or a relay tunnel.',
+    how: 'Clients pair with a one-time link; the workspace, credentials and files never leave the host. Added round-trip per request: ~2 ms on LAN, ~15 ms over Tailscale, ~60 ms through a relay (estimates).',
+    fails: ['A pairing link is a credential: short-lived and single-use', 'Authenticating a socket must not authorize every method on it'],
+    params: [sel('path', 'Path', [['lan', 'Local network'], ['tailscale', 'Tailscale (WireGuard mesh)'], ['relay', 'Relay tunnel']])],
+    defaults: { path: 'tailscale' },
+    sub: (p) => String(p.path === 'lan' ? 'local network' : p.path === 'relay' ? 'relay tunnel' : 'tailscale'),
+    custom: (req, node, ctx) => spend(req, ctx, node, lat(str(node.params, 'path') === 'lan' ? 2 : str(node.params, 'path') === 'relay' ? 60 : 15, ctx), 0),
+    ready: ['network'],
+  }),
   part({ type: 'cdn', name: 'CDN', layer: 'Infra', family: 'network', sidecar: true, blurb: 'Serve the front end and static assets from the edge.', how: 'Faster page loads; model calls are unaffected.' }),
   part({ type: 'object-storage', name: 'Object Storage', layer: 'Infra', family: 'storage', sidecar: true, blurb: 'Documents, artefacts, model weights.', how: 'Durable blob storage.', ready: ['backups'] }),
   part({ type: 'airflow', name: 'Batch Workflows (Airflow)', layer: 'Infra', family: 'storage', sidecar: true, blurb: 'Scheduled pipelines: ingestion, re-indexing, eval runs.', how: 'Keeps indexes and evals fresh.', ready: ['retention'] }),
