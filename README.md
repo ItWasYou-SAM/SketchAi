@@ -1,10 +1,8 @@
+<p align="center">
+  <img src="assets/readme/hero.png" width="100%" alt="Sketch-AI, with its cherry-blossom mark: design AI systems from real parts, send live traffic through them, and watch exactly where they break. Beside it, the Sandbox running the Production RAG assistant at 40 requests per second, showing p99 latency, spend and accuracy.">
+</p>
+
 <div align="center">
-
-# ✏️ Sketch-AI
-
-### Design AI systems from real parts. Send live traffic through them. Watch exactly where they break.
-
-<br />
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![React](https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white)](https://react.dev)
@@ -12,18 +10,7 @@
 [![React Flow](https://img.shields.io/badge/React_Flow-13-FF0072?style=for-the-badge)](https://reactflow.dev)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-E8604C?style=for-the-badge)](LICENSE)
 
-<br />
-
-<img src="docs/preview.gif" alt="A production agent harness being built live in the Sketch-AI sandbox" width="760" />
-
-<br />
-<br />
-
-**[▶ Watch the 47-second film](media/deepseek-harness-cinematic.mp4)**: a DeepSeek agent goes from a single API call to a production-grade harness, built live in the app, with every number simulated.
-
-<br />
-
-[What it is](#-what-it-is) ·
+[See it run](#-see-it-run) ·
 [Quick start](#-quick-start) ·
 [Tour](#-a-tour-of-the-app) ·
 [Break it on purpose](#-break-it-on-purpose) ·
@@ -35,56 +22,30 @@
 
 ---
 
+## 🎬 See it run
+
+<p align="center">
+  <img src="docs/preview.gif" alt="A production agent harness being built live in the Sketch-AI sandbox, with latency, cost and accuracy updating as parts are added" width="760" />
+</p>
+
+**[▶ Watch the 47-second film](media/deepseek-harness-cinematic.mp4)**: a DeepSeek agent goes from a single API call to a production-grade harness, built live in the app, with every number simulated.
+
+---
+
 ## ✨ What it is
 
 Everyone builds with LLMs. Almost no one gets to watch what happens when **real traffic hits their design**: the retriever that quietly misses one question in five, the agent whose context balloons until it gets rate-limited, the cache that answers the *wrong* question, the sandbox that wasn't there when a prompt injection landed.
 
-**Sketch-AI is a system-design sketchbook that runs.** Wire components together on a canvas and requests start flowing straight away. Each part shows its own latency, cost, accuracy, failures and attacks as they happen, and the slowest part turns red.
+**Sketch-AI is a system-design sketchbook that runs.** Wire parts together on a canvas and requests start flowing straight away. Each part shows its own latency, cost, accuracy, failures and attacks as they happen, and the slowest part turns red.
 
-<table>
-<tr>
-<td width="50%" valign="top">
+### Why it's different
 
-### 🧩 235 real parts
-11 architecture layers and 64 families of interchangeable variants: vector databases, GraphRAG, MCP tools, ReAct loops, Firecracker sandboxes, guardrails, evals and Kubernetes runtimes. Swap a variant in place and the wiring stays.
-
-</td>
-<td width="50%" valign="top">
-
-### ⚡ A live simulation
-Queues build and drain, circuit breakers trip and recover, autoscalers lag behind spikes, costs tick up. Push the load slider and watch the bottleneck light up.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 📏 Numbers that cite their sources
-Every setting is tagged **documented** (published pricing, spec sheets), **exact formula** (KV cache, queueing, FLOPs), **published benchmark** (vLLM, Contextual Retrieval, Lost in the Middle…) or **estimate**, so you always know which is which.
-
-</td>
-<td width="50%" valign="top">
-
-### 💥 Failure drills
-Inject a slow model, a flaky vector database or a full provider outage. Then watch retries, timeouts, circuit breakers and fallbacks react, and see what failing open costs in answer quality.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### 🎓 From scratch to production
-A six-stage path with real targets. Clear a stage, **save what you built**, and use it in the next stage as a single part. Your retriever becomes part of your RAG system, and your RAG system becomes part of your agent.
-
-</td>
-<td width="50%" valign="top">
-
-### 🧠 A model lab
-Build an LLM, speech-to-text or text-to-speech model layer by layer, paste any Hugging Face `config.json`, and see its exact size, memory and speed on every GPU. A tiny transformer even trains live in your browser.
-
-</td>
-</tr>
-</table>
+- **🧩 240 real parts, not boxes.** 11 architecture layers and 66 families of interchangeable variants: vector databases, GraphRAG, MCP tools, ReAct loops, Firecracker sandboxes, guardrails, evals, Kubernetes runtimes and coding-agent control planes. Swap a variant in place and the wiring stays.
+- **⚡ A live simulation.** Queues build and drain, circuit breakers trip and recover, autoscalers lag behind spikes, costs tick up. Push the load slider and watch the bottleneck light up.
+- **📏 Numbers that cite their sources.** Every setting is tagged **documented** (published pricing, spec sheets), **exact formula** (KV cache, queueing, FLOPs), **published benchmark** (vLLM, Contextual Retrieval, Lost in the Middle…) or **estimate**, so you always know which is which.
+- **💥 Failure drills.** Inject a slow model, a flaky vector database or a full provider outage, then watch retries, timeouts, circuit breakers and fallbacks react, and see what failing open costs in answer quality.
+- **🎓 From scratch to production.** A six-stage path with real targets. Clear a stage, **save what you built**, and use it in the next stage as a single part.
+- **🧠 A model lab.** Build an LLM, speech-to-text or text-to-speech model layer by layer, paste any Hugging Face `config.json`, and see its exact size, memory and speed on every GPU. A tiny transformer even trains live in your browser.
 
 ---
 
@@ -99,7 +60,7 @@ npm install
 npm run dev            # → http://localhost:3000
 ```
 
-Open the **Sandbox**, pick an example such as *Production RAG assistant*, and drag the load slider. Click any part to see its settings, what it does and where it fails. **Full report** runs a seeded simulation of 3,000+ requests and explains every failure.
+The app opens in the **Sandbox**. Pick a starter such as *Production RAG assistant* and drag the load slider. Click any part to see its settings, what it does and where it fails. **Full report** runs a seeded simulation of 3,000+ requests and explains every failure.
 
 Nothing needs an account or an API key. Everything runs in your browser, and your work is saved there too.
 
@@ -122,15 +83,43 @@ Nothing needs an account or an API key. Everything runs in your browser, and you
 </tr>
 </table>
 
+### 🚦 Starters: 21 designs that already run
+
+Open **Templates** (`/templates`) for a gallery of starters grouped by theme (RAG, Agents, Serving, Reliability, Cost, Memory, Safety), each with a level, a one-line lesson and a short guided tour that changes one setting and tells you what to watch.
+
+The **RAG series** builds the eight common RAG architectures, simplest first. Each adds one idea to the one before, and its tour switches that idea off so you can see what it buys and what it costs:
+
+| # | Architecture | The idea it adds |
+|:-:|---|---|
+| 1 | Naive RAG | Embed the question, paste the top 5 chunks |
+| 2 | Hybrid RAG | Keyword (BM25) + vector search, fused |
+| 3 | Reranked RAG | Search wide (top 50), rerank to 5 |
+| 4 | Multi-Query RAG | Rewrite the question several ways |
+| 5 | Hierarchical RAG | Search section summaries, then chunks |
+| 6 | Graph RAG | Walk a knowledge graph for chained facts |
+| 7 | Corrective RAG | Grade results; fall back to the web |
+| 8 | Agentic RAG | The model plans and repeats its searches |
+
 ### 🧩 Templates: design anything, keep every variant
 
-The home page is your **template notebook**. Build any part, from one tuned retriever to a whole AI system, and save it as a template.
+Build any part, from one tuned retriever to a whole AI system, and save it as a template in the **Templates** gallery.
 
 - **Components** sit between an **In** and an **Out** marker (In sends test traffic while you build). **Whole systems** run from user traffic to the response.
 - **Variants:** a template holds as many full designs as you like. Duplicate one, change anything (add a reranker, swap the vector database) and save. Each variant keeps its numbers from a seeded report: accuracy or retrieval miss rate, p99 latency, cost per 1,000 requests, and failure rate.
 - **Reuse:** your templates appear in the parts list of the Sandbox and of other templates. Drop one in as a single part and **switch its variant right on the node**; the wiring stays. Templates nest to any depth, and a template can never contain itself.
 - **Linked, not copied:** edit a variant and every design that uses it updates. To freeze a version, duplicate it.
 - **Portable:** export one template (with everything it uses) or all of them as JSON, and import them into another browser.
+
+### 🏛️ Reference designs
+
+Two large designs are built by script, as `.aisd` files plus a share link that opens them in the Sandbox:
+
+- **Agentic harness** (`scripts/harness-design.ts`): a 60-part production agent harness, from the trust boundary through sandboxed tools to tests, review and evals.
+- **T3 Code** (`scripts/t3code-design.ts`): a 36-part end-to-end architecture of the open-source coding-agent control plane, drawn from its public docs: event-sourced orchestration with an outbox, provider adapters for Claude Code, Codex and ACP agents, a git worktree and checkpoints per thread, remote pairing, and PR automation. The effects of its newer parts are labelled estimates.
+
+```bash
+npx tsx scripts/t3code-design.ts   # → media/t3code.aisd + media/t3code.url.txt
+```
 
 ### 🗺️ The Learn path
 
@@ -164,8 +153,13 @@ Every stage is **proven passable**. `npm run check:stages` builds a reference so
 
 Five tabs, all running as arithmetic and a performance model. No weights are ever downloaded.
 
-| Tab | What you can do |
-|---|---|
+- **Atlas:** how each model family works and what makes it fast or slow: dense and mixture-of-experts LLMs, fast "System 1" and reasoning "System 2" models, speech-to-text (Whisper-style and CTC) and text-to-speech (codec language model + vocoder).
+- **Design & run:** build an LLM, speech-to-text or text-to-speech model layer by layer. Parameters, FLOPs, weights and KV cache are exact (checked against published sizes); latency, tokens per second and real-time factor come from a roofline model of the GPU you pick, with its assumptions labelled and editable.
+- **Connect:** chain speech → LLM → speech and see a latency waterfall from the moment the user stops talking to the first word of the reply, including the cost of thinking tokens.
+- **Analyse:** paste any Hugging Face `config.json` (Llama, Mistral, Qwen, Mixtral, Gemma, Phi, Whisper…) or pick a published model, and see its size and how it runs on every GPU. What the arithmetic can't model (sliding windows, latent attention, quantization schemes) is listed, not hidden.
+- **Train:** train a tiny transformer block live in your browser, with hand-written backpropagation.
+
+---|---|
 | **Atlas** | See how each model family works and what makes it fast or slow: dense and mixture-of-experts LLMs, fast "System 1" and reasoning "System 2" models, speech-to-text (Whisper-style and CTC) and text-to-speech (codec language model + vocoder). |
 | **Design & run** | Build an LLM, speech-to-text or text-to-speech model layer by layer. Parameters, FLOPs, weights and KV cache are exact (checked against published sizes); latency, tokens per second and real-time factor come from a roofline model of the GPU you pick, with its assumptions labelled and editable. |
 | **Connect** | Chain speech → LLM → speech and see a latency waterfall from the moment the user stops talking to the first word of the reply, including the cost of thinking tokens. |
@@ -178,12 +172,10 @@ Five tabs, all running as arithmetic and a performance model. No weights are eve
 
 Production systems fail in ways diagrams never show. Sketch-AI lets you inject failures and watch your design respond, in the live canvas and in the full report.
 
-| Inject | Where | What you'll see |
-|---|---|---|
-| **Transient errors** | *Baseline transient error rate* on an LLM; *Transient error rate* on a Retriever, Vector Index, Embedder or Semantic Search | Retryable 429 / 503 errors. Without a Retry node they fail requests; with one, retries recover them at the cost of latency. |
-| **Degraded provider** | *Incident simulation → Degraded* | A steady 8% of calls fail, so the breaker and retries work all the time. |
-| **Slowdown** | *Incident simulation → Slowdown* | For the middle 20% of the run, calls get about 4× slower and some stall for seconds. p95 and p99 climb, and some requests hit the client timeout. |
-| **Full outage** | *Incident simulation → Full outage* | Every call fails for the middle 20% of the run. Circuit breakers trip, fail fast and recover after their cool-down. |
+- **Transient errors:** set *Baseline transient error rate* on an LLM, or *Transient error rate* on a Retriever, Vector Index, Embedder or Semantic Search. Retryable 429 / 503 errors fail requests unless a Retry node recovers them, at the cost of latency.
+- **Degraded provider:** *Incident simulation → Degraded*. A steady 8% of calls fail, so the breaker and retries work all the time.
+- **Slowdown:** *Incident simulation → Slowdown*. For the middle 20% of the run, calls get about 4× slower and some stall for seconds; p95 and p99 climb and some requests hit the client timeout.
+- **Full outage:** *Incident simulation → Full outage*. Every call fails for the middle 20% of the run; circuit breakers trip, fail fast and recover after their cool-down.
 
 Then try the defences:
 
@@ -201,7 +193,7 @@ In live mode, incidents repeat every two minutes, so you can watch the full cycl
 ## 🏗️ The parts catalog
 
 <details>
-<summary><b>11 layers · 64 families · 235 parts</b> (click to expand)</summary>
+<summary><b>11 layers · 66 families · 240 parts</b> (click to expand)</summary>
 <br />
 
 | Layer | What's inside |
@@ -211,12 +203,12 @@ In live mode, incidents repeat every two minutes, so you can watch the full cycl
 | **3 · Ingestion** | connectors, parsers, OCR, crawlers, deduplication, metadata, PII redaction, access-control tagging, 9 chunking strategies (fixed → contextual, late, proposition) |
 | **4 · Retrieval** | embeddings (Matryoshka, binary, fine-tuned), Pinecone · Qdrant · Weaviate · pgvector · FAISS · Milvus, BM25, SPLADE, ColBERT, GraphRAG, rerankers, MMR, query rewriting and decomposition, 8 RAG patterns |
 | **5 · Tools & agents** | ReAct · plan-and-execute · reflexion, MCP · code · web · browser · SQL tools, sub-agents, handoffs, A2A, memory, skills, human approval |
-| **6 · Agent harness** | stopping criteria, rules files, hooks, sandboxes (Docker · gVisor · Firecracker · WASM), permissions, verification gates, review agents, durable workflows |
+| **6 · Agent harness** | stopping criteria, rules files, hooks, sandboxes (Docker · gVisor · Firecracker · WASM), permissions, verification gates, review agents, durable workflows, coding-agent control planes (event-sourced orchestrator, outbox worker with spawn-id claims, provider adapters), git workspaces (worktree per thread, checkpoints, terminals, PR automation) |
 | **7 · Safety** | input and output guardrails, moderation, spotlighting, DLP, schema validation, tool allow-lists, red-teaming, regulatory mapping, audit trails |
 | **8 · Evaluation** | golden sets, LLM-as-judge, RAG and agent evals, regression suites, A/B tests, tracing, dashboards, drift, alerting |
 | **9 · Serving** | REST / SSE / WebSocket / async jobs, auth, quotas, queues, retries and fallbacks, rate limiting, data residency, CI/CD |
 | **10 · Product** | chat and voice UI, uploads, citations, profiles, integrations, billing, admin |
-| **11 · Infrastructure** | Kubernetes workers with autoscaler lag, serverless with cold starts, GPU scheduling, spot capacity, multi-region failover, backups, infrastructure as code |
+| **11 · Infrastructure** | Kubernetes workers with autoscaler lag, serverless with cold starts, GPU scheduling, spot capacity, remote access and pairing, multi-region failover, backups, infrastructure as code |
 
 Parts in the request path change each simulated request. Operational parts (CI/CD, registries, backups…) sit **beside** the system: they don't pretend to change a single request, and count toward a six-pillar **Production Readiness** score instead.
 
@@ -302,16 +294,17 @@ The end-to-end checks need a running dev server and Google Chrome. Point them at
 
 ```
 src/
-├── app/                 routes: / (templates) · /templates/[id] · /sandbox · /learn · /stage/[id] · /lab · /library
+├── app/                 routes: / (→ sandbox) · /sandbox · /templates · /templates/[id] · /learn · /stage/[id] · /lab · /library
 ├── engine/
 │   ├── catalog.ts       models, GPUs, prices and sources
-│   ├── components/      235 parts across 11 layers
+│   ├── components/      240 parts across 11 layers
 │   ├── registry.ts      every part, family and category
 │   ├── simulate.ts      seeded Monte-Carlo for reports
 │   ├── live.ts          streaming simulation for the canvas
 │   ├── faults.ts        fault injection: errors, slowdowns, outages
 │   ├── step.ts          rules around every step: timeouts, failing open, breaker accounting
 │   ├── composite.ts     saved sub-graphs that run as a single part
+│   ├── templates.ts     the starter gallery (ragArchitectures.ts holds the RAG series)
 │   ├── serving.ts       self-hosted serving physics
 │   ├── templateModel.ts templates and variants: nesting, cycles, migration, import/export
 │   ├── curriculum.ts    the six stages, targets and reference builds
